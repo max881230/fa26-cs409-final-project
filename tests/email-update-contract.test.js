@@ -12,11 +12,12 @@ function checkDate(date) {
   assert.equal(new Date(date + 'T00:00:00Z').toISOString().slice(0, 10), date);
 }
 
-function checkEvent({ title, kind, when, url }) {
+function checkEvent({ title, kind, when, url }, pending = false) {
   assert.ok(typeof title === 'string' && title.trim());
   assert.ok(['Interview', 'Deadline'].includes(kind));
   if (url !== null) assert.ok(['http:', 'https:'].includes(new URL(url).protocol));
 
+  if (pending && when === null) return;
   if (Object.hasOwn(when, 'date')) {
     assert.deepEqual(Object.keys(when), ['date']);
     assert.equal(kind, 'Deadline');
@@ -82,7 +83,7 @@ test('synthetic email fixtures follow the lookup, record, and decision contract'
     }
 
     if (record.event) {
-      checkEvent(record.event);
+      checkEvent(record.event, true);
       assert.ok(['create', 'replace'].includes(record.event.action), name);
       if (record.event.action === 'create') assert.equal(record.event.replacesEventId, null, name);
       if (record.event.replacesEventId !== null) {
@@ -97,8 +98,7 @@ test('synthetic email fixtures follow the lookup, record, and decision contract'
     } else {
       assert.equal(decision.status, 'accepted', name);
       assert.ok(STAGES.includes(decision.stage), name);
-      if (record.appId !== null) assert.equal(decision.appId, undefined, name);
-      let appId = record.appId ?? decision.appId;
+      let appId = decision.appId ?? record.appId;
       if (decision.createApplication) {
         assert.ok(record.newApplication && !appId, name);
         appId = 'app:' + id;
@@ -111,8 +111,8 @@ test('synthetic email fixtures follow the lookup, record, and decision contract'
       let event = null;
       if (record.event) {
         const { action, replacesEventId, title, kind, when, url } = record.event;
-        const targetId = replacesEventId ?? decision.replacesEventId;
-        if (action === 'create' || replacesEventId !== null) assert.equal(decision.replacesEventId, undefined, name);
+        const targetId = decision.replacesEventId ?? replacesEventId;
+        if (action === 'create') assert.equal(decision.replacesEventId, undefined, name);
         const target = app.events.find(event => event.id === targetId);
         if (action === 'replace') assert.equal(target?.kind, kind, name);
         event = { id: target?.id ?? 'event:' + id, title, kind, when: decision.when ?? when, url: url ?? target?.url ?? null };

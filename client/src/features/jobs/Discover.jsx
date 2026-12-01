@@ -1,21 +1,39 @@
 import React, { useState } from 'react';
 import { paginate } from '@shared/pagination.js';
 import { filterJobs } from '@shared/discovery.js';
-import { jobs } from '../../mocks/fixtures.js';
 import Pagination from '../../components/ui/Pagination.jsx';
 
 const fields = [['company', 'Company'], ['role', 'Role'], ['location', 'Location'], ['workArrangement', 'Work arrangement'], ['type', 'Job type']];
 const emptyFilters = { company: '', role: '', location: '', workArrangement: '', type: '' };
 
-export default function Discover({ apps, skippedJobIds = [], onSkip, onSave, onDetails, onApply }) {
+export default function Discover({ apps, jobs, preferences, demo, skippedJobIds, onSavePreferences, onSkip, onSave, onDetails, onApply }) {
   const [query, setQuery] = useState('');
   const [filters, setFilters] = useState(emptyFilters);
   const [showSkipped, setShowSkipped] = useState(false);
   const [page, setPage] = useState(1);
+  const [profile, setProfile] = useState({ careerLevel: '', location: '', workArrangement: '', ...preferences });
+  const editPreference = (field, value) => setProfile(current => ({ ...current, [field]: value }));
   const activeFilters = Object.values(filters).filter(Boolean).length;
   const filtered = filterJobs(jobs, query, filters, skippedJobIds, showSkipped);
   const result = paginate(filtered, page);
   return <section aria-label="Discover opportunities">
+    {demo && <p className="jh-demo-caption">Synthetic listings · Apply opens company careers sites.</p>}
+    <details className="jh-discover-filters">
+      <summary>Preferences</summary>
+      <form className="jh-discover-filter-fields" onSubmit={async event => {
+        event.preventDefault();
+        if (await onSavePreferences(profile)) setPage(1);
+      }}>
+        <label className="jh-field">Career level<select value={profile.careerLevel} onChange={event => editPreference('careerLevel', event.target.value)}>
+          <option value="">Any</option>{['Intern', 'New Grad', 'Experienced'].map(value => <option key={value}>{value}</option>)}
+        </select></label>
+        <label className="jh-field">Preferred location<input value={profile.location} maxLength={200} onChange={event => editPreference('location', event.target.value)} /></label>
+        <label className="jh-field">Preferred work arrangement<select value={profile.workArrangement} onChange={event => editPreference('workArrangement', event.target.value)}>
+          <option value="">Any</option>{['Remote', 'Hybrid', 'In person'].map(value => <option key={value}>{value}</option>)}
+        </select></label>
+        <button type="submit" className="jh-btn">Save preferences</button>
+      </form>
+    </details>
     <div className="jh-searchbar"><label className="jh-field">Search roles<input type="search" value={query} placeholder="e.g. Remote intern" onChange={e => { setQuery(e.target.value); setPage(1); }} /></label>{(query || activeFilters > 0) && <button className="jh-btn jh-btn-quiet" onClick={() => { setQuery(''); setFilters(emptyFilters); setPage(1); }}>Clear filters</button>}</div>
     <details className="jh-discover-filters"><summary>Filters{activeFilters > 0 && ` (${activeFilters})`}</summary><div className="jh-discover-filter-fields">{fields.map(([field, label]) => <label key={field} className="jh-field">{label}<select value={filters[field]} onChange={event => { setFilters(current => ({ ...current, [field]: event.target.value })); setPage(1); }}><option value="">All</option>{[...new Set(jobs.map(job => job[field]))].sort().map(value => <option key={value} value={value}>{value}</option>)}</select></label>)}</div></details>
     <div className="jh-filterbar" aria-label="Discover views"><button aria-pressed={!showSkipped} onClick={() => { setShowSkipped(false); setPage(1); }}>Browse</button><button aria-pressed={showSkipped} onClick={() => { setShowSkipped(true); setPage(1); }}>Skipped ({skippedJobIds.length})</button></div>

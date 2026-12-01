@@ -27,7 +27,7 @@ export default function Applications({ state, selected, onSelect, onView, onStag
       <section id="jh-content" aria-label="Tracked positions">
         <div className="jh-column-head jh-application-columns" aria-hidden="true"><span>Position</span><span>Updates</span><span>Actions</span></div>
         <div className="jh-position-list">{result.items.map(item => {
-          const next = nextEvent(state.events, item.id);
+          const next = nextEvent(state.events, item.id, state.today);
           return <article key={item.id} className={`jh-position-row jh-application-columns${item.id === selected ? ' is-active' : ''}`} aria-label={`${item.company} ${item.role}`}>
             <div className="jh-position-cell"><div className="jh-companyline"><strong>{item.company}</strong><Badge stage={item.stage} /></div><span>{item.role}</span></div>
             <div className="jh-info-cell"><span>{next?.title || 'No upcoming event'}</span><span className="jh-muted">{next ? eventTime(next) : item.history[0]?.source}</span>{pending.some(update => update.appId === item.id) && <span className="jh-badge">Update pending</span>}</div>
@@ -36,7 +36,7 @@ export default function Applications({ state, selected, onSelect, onView, onStag
         })}{!result.total && <p className="jh-empty">No applications in this stage.</p>}</div>
         <Pagination label="Applications" result={result} onPage={value => { setPage(value); onSelect(null); }} />
       </section>
-      {app && <Details key={`${app.id}:${app.stage}`} app={app} events={state.events} onClose={() => onSelect(null)} onStage={onStage} onNotes={onNotes} />}
+      {app && <Details key={`${app.id}:${app.stage}`} app={app} events={state.events} today={state.today} onClose={() => onSelect(null)} onStage={onStage} onNotes={onNotes} />}
     </div>
   </>;
 }

@@ -27,7 +27,7 @@ uncertain, record a pending suggestion so the reviewer can resolve it.
 
 | Field | Meaning |
 | --- | --- |
-| `source` | `{mailboxId, messageId}`. The connector supplies the stable Gmail mailbox ID and the provider's message ID. Each is a nonempty string of ASCII letters, digits, hyphens, or underscores. Keep the mailbox ID stable across reconnects. |
+| `source` | `{mailboxId, messageId}`. The connector supplies the stable Gmail mailbox ID and the provider's message ID. Each contains 1–200 ASCII letters, digits, hyphens, or underscores. Keep the mailbox ID stable across reconnects. |
 | `appId` | ID of one matched application in the current workspace, or `null` if unresolved. |
 | `candidateAppIds` | Optional array of current workspace application IDs for an unresolved match. Omit when there are no candidates or the match is resolved. |
 | `newApplication` | Optional `{company, role}` proposal for an explicit application receipt with no matched application or candidates. Use for a stage-only suggestion. |
@@ -46,7 +46,7 @@ the write.
 | Event field | Meaning |
 | --- | --- |
 | `kind` | `Interview` or `Deadline`. An online assessment due date is a `Deadline`. |
-| `when` | A date-only deadline is `{"date":"2026-11-25"}`. A timed event is `{"startsAt":"2026-11-20T15:30:00-06:00","timeZone":"America/Chicago"}`. Use an RFC 3339 timestamp with a numeric offset or `Z`, and an IANA time zone that agrees with that offset at the given local time. Preserve date-only values as calendar dates. |
+| `when` | A date-only deadline is `{"date":"2026-11-25"}`. A timed event is `{"startsAt":"2026-11-20T15:30:00-06:00","timeZone":"America/Chicago"}`. Use an RFC 3339 timestamp with a known numeric offset or `Z`, and an IANA time zone that agrees with that offset at the given local time. Preserve date-only values as calendar dates. Use `null` for an event whose schedule needs manual review. |
 | `url` | The HTTP(S) meeting link for an interview or the HTTP(S) assessment link for its deadline. Use `null` if the message supplies no link. A replacement with `null` inherits the original event URL. |
 
 The result is `{id, status}`. A new suggestion starts as `pending`. The
@@ -61,19 +61,26 @@ user. Recording leaves the tracker and calendar as they were.
 `{"status":"accepted","stage":"Interviewing"}` or `{"status":"ignored"}`.
 On acceptance the reviewer's `stage` is required and may differ from
 `suggestedStage`. The reviewer may send an optional `when` to edit the
-proposed event schedule, using the same shape as `event.when`. Omit `when`
-to keep the proposal's schedule. Stage-only suggestions take no `when`.
+proposed event schedule, using the same date-only or timed shape as
+`event.when`. Omit `when` to keep the proposed schedule. If the proposal's
+`when` is `null`, confirmation requires a valid schedule. Stage-only
+suggestions take no `when`.
 
-If the pending suggestion has `appId: null`, acceptance requires an
-`appId` selected by the reviewer from their workspace, or
-`createApplication: true` if the stored suggestion proposes
-`newApplication`. Candidates are review hints. A newly created application
-uses the proposed company and role, the confirmed stage, and ID
-`app:<suggestion ID>`. When a replacement target is unresolved, acceptance
-also requires `replacesEventId` selected from the confirmed application's
-events. Supply a decision-time application or event selection only when it
-resolves an open match. An ignore decision needs only its status, even when
-the application or event is unresolved.
+The reviewer can supply an `appId` from their workspace to resolve an
+unmatched suggestion or correct the proposed match. Candidates are review
+hints. If the stored suggestion proposes `newApplication`, the reviewer can
+instead send `createApplication: true`. A newly created application uses
+the proposed company and role, the confirmed stage, and ID
+`app:<suggestion ID>`. The confirmation transaction rechecks the company
+and role against tracked applications for this user, ignoring case and
+surrounding spaces. If one already exists, the API returns HTTP 409 with
+`detail: {message, applicationIds}` and keeps the suggestion pending. The
+reviewer can then select an existing application and confirm.
+
+For a replacement, the reviewer can supply `replacesEventId` to resolve or
+correct the proposed event. The target must have the same kind and belong to
+the application selected at confirmation. An ignore decision needs only its
+status, even when the application, schedule, or event target is unresolved.
 
 Accepting a pending suggestion saves the confirmed stage, a single history
 entry, any application creation or event change, and the decision in one
