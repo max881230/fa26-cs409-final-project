@@ -1,0 +1,73 @@
+{
+  "Granite Labs received your application": {
+    "company": "Granite Labs",
+    "role": "Software Engineer, New Grad",
+    "title": "Application received",
+    "suggestedStage": "Applied",
+    "isApplicationReceipt": true
+  },
+  "Software Engineer, New Grad interview": {
+    "company": "Granite Labs",
+    "role": "Software Engineer, New Grad",
+    "title": "Technical interview invitation",
+    "suggestedStage": "Interviewing",
+    "event": {
+      "action": "create",
+      "title": "Technical interview",
+      "kind": "Interview",
+      "when": { "startsAt": "2026-11-19T14:00:00-06:00", "timeZone": "America/Chicago" },
+      "url": "https://granite-labs.example/meet/swe-technical"
+    }
+  },
+  "Rescheduled Software Engineer, New Grad technical interview": {
+    "company": "Granite Labs",
+    "role": "Software Engineer, New Grad",
+    "title": "Technical interview rescheduled",
+    "suggestedStage": "Interviewing",
+    "event": {
+      "action": "replace",
+      "title": "Technical interview",
+      "kind": "Interview",
+      "originalWhen": { "startsAt": "2026-11-19T14:00:00-06:00", "timeZone": "America/Chicago" },
+      "when": { "startsAt": "2026-11-20T15:30:00-06:00", "timeZone": "America/Chicago" }
+    }
+  },
+  "Platform Engineer, New Grad coding assessment": {
+    "company": "Granite Labs",
+    "role": "Platform Engineer, New Grad",
+    "title": "Online assessment requested",
+    "suggestedStage": "Applied",
+    "event": {
+      "action": "create",
+      "title": "OA due",
+      "kind": "Deadline",
+      "when": { "date": "2026-11-25" },
+      "url": "https://granite-labs.example/assessments/platform"
+    }
+  },
+  "Extended Platform Engineer, New Grad assessment deadline": {
+    "company": "Granite Labs",
+    "role": "Platform Engineer, New Grad",
+    "title": "Assessment deadline extended",
+    "suggestedStage": "Applied",
+    "event": {
+      "action": "replace",
+      "title": "OA due",
+      "kind": "Deadline",
+      "originalWhen": { "date": "2026-11-25" },
+      "when": { "startsAt": "2026-11-27T18:00:00-06:00", "timeZone": "America/Chicago" }
+    }
+  },
+  "An update from Granite Labs": {
+    "company": "Granite Labs",
+    "title": "Application decision",
+    "suggestedStage": "Rejected"
+  },
+  "Quarry Systems received your application": {
+    "company": "Quarry Systems",
+    "role": "Backend Engineer, New Grad",
+    "title": "Application received",
+    "suggestedStage": "Applied",
+    "isApplicationReceipt": true
+  }
+}
