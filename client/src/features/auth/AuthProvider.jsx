@@ -1,51 +1,58 @@
-import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
-import { authClient } from './authClient.js';
+import React, { createContext, useContext, useEffect, useState } from 'react';
+import { api } from '../../lib/api.js';
 
 const AuthContext = createContext(null);
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
+  const [googleEnabled, setGoogleEnabled] = useState(false);
   const [status, setStatus] = useState('checking');
   const [error, setError] = useState('');
-  const [sessionPersisted, setSessionPersisted] = useState(true);
-  const inFlight = useRef(false);
 
   useEffect(() => {
-    let active = true;
-    authClient.getSession().then(sessionUser => {
-      if (active) { setUser(sessionUser); setStatus(sessionUser ? 'signedIn' : 'signedOut'); }
-    }).catch(() => { if (active) setStatus('signedOut'); });
-    return () => { active = false; };
+    const controller = new AbortController();
+    if (new URLSearchParams(window.location.search).get('signIn') === 'failed') {
+      setError('Google sign-in did not complete. Please try again.');
+      window.history.replaceState(null, '', window.location.pathname);
+    }
+    api('/session', 'GET', undefined, controller.signal).then(session => {
+      setUser(session.user);
+      setGoogleEnabled(session.googleEnabled);
+      setStatus(session.user ? 'signedIn' : 'signedOut');
+    }).catch(failure => {
+      if (!controller.signal.aborted) {
+        setError(failure.message);
+        setStatus('signedOut');
+      }
+    });
+    return () => controller.abort();
   }, []);
 
-  const signIn = async (username, password) => {
-    if (inFlight.current) return false;
-    inFlight.current = true;
-    setError('');
+  const openDemo = async () => {
     setStatus('signingIn');
+    setError('');
     try {
-      const result = await authClient.signIn(username, password);
-      setUser(result.user);
-      setSessionPersisted(result.persisted);
+      const session = await api('/auth/demo', 'POST');
+      setUser(session.user);
       setStatus('signedIn');
-      return true;
     } catch (failure) {
-      setError(failure.message || 'Unable to sign in. Please try again.');
+      setError(failure.message);
       setStatus('signedOut');
-      return false;
-    } finally {
-      inFlight.current = false;
     }
   };
 
   const signOut = async () => {
-    await authClient.signOut();
-    setUser(null);
-    setError('');
-    setStatus('signedOut');
+    try {
+      await api('/auth/sign-out', 'POST');
+      setUser(null);
+      setError('');
+      setStatus('signedOut');
+    } catch (failure) {
+      setError(failure.message);
+    }
   };
 
-  return <AuthContext.Provider value={{ user, status, error, sessionPersisted, signIn, signOut, clearError: () => setError('') }}>{children}</AuthContext.Provider>;
+  return <AuthContext.Provider value={{ user, status, error, googleEnabled, openDemo, signOut }}>{children}</AuthContext.Provider>;
 }
 
 export function useAuth() {

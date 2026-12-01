@@ -1,0 +1,236 @@
+import json
+import os
+import unittest
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import replace
+from pathlib import Path
+from unittest.mock import patch
+from urllib.parse import parse_qs, urlsplit
+from uuid import uuid4
+
+import psycopg
+from fastapi.testclient import TestClient
+from psycopg import sql
+from psycopg.conninfo import make_conninfo
+
+from server.auth import SESSION
+from server.db import Settings, connect, migrate
+from server.discovery import normalize_greenhouse, replace_listings
+from server.main import create_app
+from server.workspace import add_application
+
+
+TEST_DATABASE = os.getenv("TEST_DATABASE_URL")
+FIXTURES = Path(__file__).with_name("fixtures") / "email-update-cases.json"
+SCHEDULE = {"startsAt": "2026-11-20T15:30:00-05:00", "timeZone": "America/New_York"}
+
+
+@unittest.skipUnless(TEST_DATABASE, "Set TEST_DATABASE_URL to run the Postgres API tests.")
+class WorkspaceAPITests(unittest.TestCase):
+    def setUp(self):
+        schema = "test_" + uuid4().hex
+        with psycopg.connect(TEST_DATABASE, autocommit=True) as db:
+            db.execute(sql.SQL("CREATE SCHEMA {}").format(sql.Identifier(schema)))
+        self.addCleanup(self.drop_schema, schema)
+        self.settings = Settings(make_conninfo(TEST_DATABASE, options=f"-c search_path={schema}"))
+        migrate(self.settings)
+        self.app = create_app(self.settings)
+        self.client = self.enterContext(TestClient(self.app, base_url=self.settings.origin))
+
+    def drop_schema(self, schema):
+        with psycopg.connect(TEST_DATABASE, autocommit=True) as db:
+            db.execute(sql.SQL("DROP SCHEMA {} CASCADE").format(sql.Identifier(schema)))
+
+    def open_demo(self, client=None):
+        client = client or self.client
+        response = client.post("/api/auth/demo")
+        self.assertEqual(response.status_code, 200, response.text)
+        user = response.json()["user"]
+        self.assertTrue(user["demo"])
+        return user["id"]
+
+    def workspace(self, client=None):
+        response = (client or self.client).get("/api/workspace")
+        self.assertEqual(response.status_code, 200, response.text)
+        return response.json()
+
+    def record(self, message_id, app_id, **fields):
+        response = self.client.post("/api/email-updates", json={
+            "source": {"mailboxId": "test", "messageId": message_id},
+            "appId": app_id, "title": "Recruiting update", "from": "recruiting@example.com",
+            "excerpt": "Synthetic test message", "receivedAt": "2026-11-17T15:00:00Z",
+            "suggestedStage": "Interviewing", "event": None, **fields,
+        })
+        self.assertEqual(response.status_code, 200, response.text)
+        return response.json()["id"]
+
+    def decision(self, suggestion, client=None, **fields):
+        return (client or self.client).post(
+            f"/api/email-updates/{suggestion}/decision", json=fields,
+        )
+
+    def test_shared_cases_through_the_api(self):
+        account = self.open_demo()
+        fixtures = json.loads(FIXTURES.read_text())
+        with connect(self.settings) as db:
+            for app in fixtures["applications"]:
+                add_application(db, account, app["id"], app["company"], app["role"], app["stage"])
+        lookup = self.client.get("/api/applications").json()["applications"]
+        self.assertCountEqual([app for app in lookup if app["id"].startswith("app-")], fixtures["applications"])
+        records = {}
+        for case in fixtures["cases"]:
+            with self.subTest(case=case["name"]):
+                if "replayOf" in case:
+                    payload = records[case["replayOf"]]
+                else:
+                    message = case["message"]
+                    payload = {
+                        "source": {"mailboxId": fixtures["mailboxId"], "messageId": message["id"]},
+                        "from": message["from"], "receivedAt": message["receivedAt"], **case["record"],
+                    }
+                records[case["name"]] = payload
+                before = self.workspace()
+                response = self.client.post("/api/email-updates", json=payload)
+                self.assertEqual(response.json(), case["recorded"])
+                after = self.workspace()
+                self.assertEqual((after["apps"], after["events"]), (before["apps"], before["events"]))
+                response = self.decision(case["recorded"]["id"], **case["decision"])
+                self.assertEqual(response.json(), case["decided"])
+                after = self.workspace()
+                if "replayOf" in case:
+                    self.assertEqual(after, before)
+                else:
+                    app = next(app for app in after["apps"] if app["id"] == case["decided"]["appId"])
+                    self.assertEqual(app["stage"], case["decided"]["confirmedStage"])
+                    if event := case["decided"]["event"]:
+                        saved = [saved for saved in after["events"] if saved["id"] == event["id"]]
+                        self.assertEqual(saved, [{"app": app["id"], **event}])
+
+    def test_reviewer_supplies_schedule_and_corrects_the_match(self):
+        self.open_demo()
+        update = self.record("unscheduled", "demo:figma", event={
+            "title": "Technical interview", "kind": "Interview", "action": "create",
+            "replacesEventId": None, "when": None, "url": "https://example.com/interview",
+        })
+        before = self.workspace()
+        self.assertEqual(self.decision(update, status="accepted", stage="Interviewing").status_code, 422)
+        wrong_offset = {**SCHEDULE, "startsAt": "2026-11-20T15:30:00-06:00"}
+        self.assertEqual(self.decision(update, status="accepted", stage="Interviewing", when=wrong_offset).status_code, 422)
+        self.assertEqual(self.workspace(), before)
+
+        request = {"status": "accepted", "stage": "Interviewing", "appId": "demo:notion", "when": SCHEDULE}
+        result = self.decision(update, **request).json()
+        event = result["event"]
+        self.assertEqual(result["appId"], "demo:notion")
+        self.assertEqual(event["when"], SCHEDULE)
+        self.assertEqual(self.decision(update, status="ignored").json(), result)
+        self.assertEqual(self.client.get("/api/applications/demo:figma").json()["stage"], "Applied")
+
+        move = self.record("reschedule", "demo:notion", event={
+            "title": event["title"], "kind": event["kind"], "action": "replace",
+            "replacesEventId": event["id"], "when": SCHEDULE, "url": None,
+        })
+        self.assertEqual(self.decision(move, status="accepted", stage="Interviewing", appId="demo:figma").status_code, 404)
+        figma = self.decision("gmail:demo-mailbox:figma-message", status="accepted", stage="Interviewing").json()["event"]
+        corrected = self.decision(
+            move, status="accepted", stage="Interviewing", appId="demo:figma", replacesEventId=figma["id"],
+        ).json()
+        self.assertEqual(corrected["event"], {**figma, "when": SCHEDULE})
+        self.assertIn({"app": "demo:notion", **event}, self.workspace()["events"])
+
+    def test_concurrent_receipts_create_one_application(self):
+        self.open_demo()
+        proposal = {"company": "Quarry Systems", "role": "Backend Engineer, New Grad"}
+        suggestions = [self.record(key, None, newApplication=proposal, suggestedStage="Applied") for key in ("a", "b")]
+        cookie = self.client.cookies.get(SESSION)
+
+        def confirm(suggestion):
+            with TestClient(self.app, base_url=self.settings.origin, cookies={SESSION: cookie}) as client:
+                return self.decision(suggestion, client, status="accepted", stage="Applied", createApplication=True)
+
+        with ThreadPoolExecutor(max_workers=2) as executor:
+            first, second = sorted(zip(executor.map(confirm, suggestions), suggestions), key=lambda pair: pair[0].status_code)
+        self.assertEqual((first[0].status_code, second[0].status_code), (200, 409))
+        app_id = first[0].json()["appId"]
+        self.assertEqual(second[0].json()["detail"]["applicationIds"], [app_id])
+        workspace = self.workspace()
+        self.assertEqual([app["id"] for app in workspace["apps"] if app["company"] == proposal["company"]], [app_id])
+        self.assertEqual(next(item["status"] for item in workspace["updates"] if item["id"] == second[1]), "pending")
+        self.assertEqual(self.decision(second[1], status="accepted", stage="Applied", appId=app_id).json()["appId"], app_id)
+        self.assertEqual(confirm(first[1]).json(), first[0].json())
+
+    def test_ranking_refresh_and_isolation_with_google_sessions_and_demo(self):
+        google_app = create_app(replace(self.settings, google_client_id="client", google_client_secret="secret", oauth_session_secret="session"))
+        alice = self.enterContext(TestClient(google_app, base_url=self.settings.origin, follow_redirects=False))
+        bob = self.enterContext(TestClient(google_app, base_url=self.settings.origin, follow_redirects=False))
+        google = google_app.state.google
+        google.server_metadata.update(authorization_endpoint="https://accounts.google.com/o/oauth2/v2/auth", _loaded_at=True)
+        start = alice.get("/api/auth/google")
+        parameters = parse_qs(urlsplit(start.headers["location"]).query)
+        self.assertEqual(set(parameters["scope"][0].split()), {"openid", "email", "profile"})
+        self.assertEqual(parameters["code_challenge_method"], ["S256"])
+        self.assertIn("state", parameters)
+        self.assertIn("nonce", parameters)
+        self.assertTrue(alice.get("/api/auth/google/callback?code=code&state=wrong").headers["location"].endswith("?signIn=failed"))
+
+        def sign_in(client, subject):
+            with patch.object(google, "authorize_access_token", return_value={"userinfo": {"sub": subject, "name": "Same display name"}}):
+                response = client.get("/api/auth/google/callback")
+            self.assertEqual(response.status_code, 303)
+            return client.get("/api/session").json()["user"]["id"]
+
+        alice_id = sign_in(alice, "account-a")
+        self.assertNotEqual(sign_in(bob, "account-b"), alice_id)
+        initial = normalize_greenhouse([
+            {"id": 101, "title": "Software Engineer, New Grad", "location": {"name": "Chicago (Hybrid)"}, "absolute_url": "https://example.org/101"},
+            {"id": 102, "title": "Backend Engineer Intern", "location": {"name": "Remote (US)"}, "absolute_url": "https://example.org/102"},
+            {"id": 103, "title": "Product Manager", "location": {"name": "Chicago"}, "absolute_url": "https://example.org/103"},
+        ])
+        self.assertEqual(len(initial), 2)
+        with connect(self.settings) as db:
+            replace_listings(db, "greenhouse", initial)
+        saved_id, intern_id = (job["id"] for job in initial)
+        self.assertEqual(alice.put("/api/preferences", json={"careerLevel": "New Grad", "location": "Chicago", "workArrangement": "Hybrid"}).status_code, 200)
+        self.assertEqual(bob.put("/api/preferences", json={"careerLevel": "Intern", "location": "Remote", "workArrangement": "Remote"}).status_code, 200)
+        self.assertEqual([job["id"] for job in self.workspace(alice)["jobs"]], [saved_id, intern_id])
+        self.assertEqual([job["id"] for job in self.workspace(bob)["jobs"]], [intern_id, saved_id])
+
+        self.assertEqual(alice.put(f"/api/tracker/listings/{saved_id}", json={"stage": "Saved"}).status_code, 204)
+        self.assertEqual(alice.patch(f"/api/applications/{saved_id}", json={"notes": "Alice's notes"}).status_code, 204)
+        self.assertEqual(alice.put(f"/api/skips/{saved_id}", json={"skipped": True}).status_code, 204)
+        self.assertEqual(bob.get(f"/api/applications/{saved_id}").status_code, 404)
+        self.assertEqual(bob.patch(f"/api/applications/{saved_id}", json={"notes": "Bob's notes"}).status_code, 404)
+        self.assertEqual(self.workspace(bob)["skippedJobIds"], [])
+        self.open_demo()
+        suggestion = self.record("demo-only", None)
+        self.assertEqual(self.decision(suggestion, bob, status="ignored").status_code, 404)
+        self.assertEqual(self.client.get("/api/workspace").status_code, 200)
+        self.assertEqual(alice.get("/api/applications/demo:figma").status_code, 404)
+        self.assertEqual(self.client.put(f"/api/tracker/listings/{saved_id}", json={"stage": "Saved"}).status_code, 404)
+
+        with connect(self.settings) as db:
+            replace_listings(db, "greenhouse", initial[1:])
+        with connect(self.settings) as db:
+            replace_listings(db, "greenhouse", [{**initial[0], "location": "Chicago, IL (Hybrid)"}, initial[1]])
+        self.assertEqual(alice.post("/api/auth/sign-out").status_code, 204)
+        self.assertEqual(alice.get("/api/workspace").status_code, 401)
+        self.assertEqual(sign_in(alice, "account-a"), alice_id)
+        workspace = self.workspace(alice)
+        self.assertEqual([job["id"] for job in workspace["jobs"] if job["id"] not in workspace["skippedJobIds"]], [intern_id])
+        self.assertEqual(next(app["notes"] for app in workspace["apps"] if app["id"] == saved_id), "Alice's notes")
+        self.assertEqual(workspace["preferences"]["careerLevel"], "New Grad")
+        self.assertEqual(alice.put(f"/api/skips/{saved_id}", json={"skipped": False}).status_code, 204)
+        self.assertEqual(self.workspace(alice)["skippedJobIds"], [])
+
+    def test_demo_sessions_reopen_their_own_workspace(self):
+        self.assertEqual(self.client.get("/api/session").json(), {"user": None, "googleEnabled": False})
+        self.assertEqual(self.client.get("/api/auth/google").status_code, 503)
+        first = self.open_demo()
+        second = self.enterContext(TestClient(self.app, base_url=self.settings.origin))
+        self.assertNotEqual(first, self.open_demo(second))
+        self.assertEqual(self.client.patch("/api/applications/demo:figma", json={"notes": "Only first browser"}).status_code, 204)
+        self.assertNotEqual(second.get("/api/applications/demo:figma").json()["notes"], "Only first browser")
+        self.assertEqual(self.client.post("/api/auth/sign-out").status_code, 204)
+        self.assertEqual(self.open_demo(), first)
+        self.assertEqual(self.client.get("/api/applications/demo:figma").json()["notes"], "Only first browser")
+        self.assertTrue(all(job["id"].startswith("demo:") for job in self.workspace()["jobs"]))

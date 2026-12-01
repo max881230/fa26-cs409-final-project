@@ -1,29 +1,97 @@
-import React, { useRef, useState } from 'react';
+import React, { useState } from 'react';
 import { STAGES } from '@shared/workspace.js';
+import { eventTime, timedSchedule } from '../../lib/dates.js';
 import EventLink from '../../components/ui/EventLink.jsx';
 
-export default function UpdateReview({ update, app, onConfirm, onIgnore, onView, onDetails, onNext, hasNext }) {
-  const [stage, setStage] = useState(update.suggestedStage);
-  const [dateTime, setDateTime] = useState(update.event ? update.event.date + 'T' + update.event.time : '');
-  const dateInput = useRef(null);
+export default function UpdateReview({ update, apps, events, onDecision, onView, onDetails, onNext, hasNext }) {
+  const matched = apps.find(app => app.id === update.appId);
   const pending = update.status === 'pending';
+  const proposal = update.event;
+  const schedule = proposal?.when;
+  const originalDate = schedule?.date || schedule?.startsAt?.slice(0, 16) || '';
+  const originalZone = schedule?.timeZone || 'America/Chicago';
+  const [choice, setChoice] = useState(update.appId || (update.newApplication ? 'new' : ''));
+  const [stage, setStage] = useState(update.suggestedStage || matched?.stage || '');
+  const [replaceId, setReplaceId] = useState(proposal?.replacesEventId || '');
+  const [dateOnly, setDateOnly] = useState(Boolean(schedule?.date || (!schedule && proposal?.kind === 'Deadline')));
+  const [date, setDate] = useState(originalDate);
+  const [zone, setZone] = useState(originalZone);
+  const [error, setError] = useState('');
+  const replacementOptions = events.filter(event => event.app === choice && event.kind === proposal?.kind);
+  const originalEvent = events.find(event => event.id === proposal?.replacesEventId);
+  const eligible = new Set(update.candidateAppIds || []);
+  const choices = [...apps.filter(app => eligible.has(app.id)), ...apps.filter(app => !eligible.has(app.id))];
+  const company = matched?.company || update.newApplication?.company;
+
+  const selectApplication = id => {
+    setChoice(id);
+    setReplaceId(id === update.appId ? proposal?.replacesEventId || '' : '');
+    if (!update.suggestedStage) setStage(apps.find(app => app.id === id)?.stage || '');
+  };
+
+  const confirm = event => {
+    event.preventDefault();
+    setError('');
+    const decision = { status: 'accepted', stage };
+    if (choice === 'new') decision.createApplication = true;
+    else if (choice !== update.appId) decision.appId = choice;
+    if (proposal?.action === 'replace' && replaceId !== proposal.replacesEventId) decision.replacesEventId = replaceId;
+    if (proposal && (!schedule || date !== originalDate || (!dateOnly && zone.trim() !== originalZone))) {
+      try {
+        decision.when = dateOnly ? { date } : timedSchedule(date, zone.trim());
+      } catch (failure) {
+        setError(failure instanceof RangeError ? 'Enter a valid date, time, and IANA time zone.' : failure.message);
+        return;
+      }
+    }
+    onDecision(update.id, decision);
+  };
 
   return <article className="jh-review" aria-labelledby="update-title">
-    <div className="jh-companyline"><span className="jh-badge" data-stage={pending ? 'Applied' : update.status === 'accepted' ? 'Offered' : undefined}>{pending ? 'Needs your review' : update.status === 'accepted' ? 'Confirmed' : 'Ignored'}</span><span className="jh-small jh-muted">{update.received}</span></div>
-    <h2 id="update-title">{app.company} · {update.title}</h2>
-    <p className="jh-subtitle">Matched application: {app.role}</p>
-    <div className="jh-email"><div className="jh-small"><strong>From</strong> {update.from}<span className="jh-muted"> · Sample email</span></div><blockquote>{update.excerpt}</blockquote>{update.event && <EventLink event={update.event} />}</div>
-    {pending ? <form onSubmit={event => { event.preventDefault(); if (!update.event || dateInput.current.reportValidity()) onConfirm(update.id, stage, dateTime); }}>
-      <p className="jh-small jh-muted">Current stage: {app.stage} → Suggested stage: {update.suggestedStage}</p>
+    <div className="jh-companyline"><span className="jh-badge" data-stage={pending ? 'Applied' : update.status === 'accepted' ? 'Offered' : undefined}>
+      {pending ? 'Needs review' : update.status === 'accepted' ? 'Confirmed' : 'Ignored'}
+    </span><span className="jh-small jh-muted">{update.received}</span></div>
+    <h2 id="update-title">{company && company + ' · '}{update.title}</h2>
+    {(matched || update.newApplication) && <p className="jh-subtitle">{matched?.role || update.newApplication.role}</p>}
+    <div className="jh-email"><div className="jh-small"><strong>From</strong> {update.from}</div><blockquote>{update.excerpt}</blockquote>
+      {proposal && <EventLink event={{ ...proposal, url: proposal.url ?? originalEvent?.url }} />}
+    </div>
+    {pending ? <form onSubmit={confirm}>
+      {error && <p className="jh-auth-error" role="alert">{error}</p>}
       <div className="jh-review-fields">
-        <label className="jh-field">Confirm the stage<select value={stage} onChange={event => setStage(event.target.value)}>{STAGES.map(value => <option key={value}>{value}</option>)}</select></label>
-        {update.event && <label className="jh-field">{update.event.title} · America/Chicago<input ref={dateInput} type="datetime-local" required value={dateTime} onChange={event => setDateTime(event.target.value)} /></label>}
+        <label className="jh-field">Application<select value={choice} required onChange={event => selectApplication(event.target.value)}>
+          <option value="">Choose an application</option>
+          {update.newApplication && <option value="new">Create {update.newApplication.company} · {update.newApplication.role}</option>}
+          {choices.map(app => <option key={app.id} value={app.id}>{app.company} · {app.role}</option>)}
+        </select></label>
+        <label className="jh-field">Confirm stage<select value={stage} required onChange={event => setStage(event.target.value)}>
+          <option value="">Choose a stage</option>{STAGES.map(value => <option key={value}>{value}</option>)}
+        </select></label>
+        {proposal?.action === 'replace' && <label className="jh-field">Original event<select required value={replaceId} onChange={event => setReplaceId(event.target.value)}>
+          <option value="">Choose the original event</option>
+          {replacementOptions.map(event => <option key={event.id} value={event.id}>{event.title} · {eventTime(event)}</option>)}
+        </select></label>}
+        {proposal && <>
+          <label className="jh-field">{dateOnly ? 'Deadline date' : 'Date and time'}<input type={dateOnly ? 'date' : 'datetime-local'} required value={date} onChange={event => setDate(event.target.value)} /></label>
+          {!dateOnly && <label className="jh-field">Time zone<input required value={zone} placeholder="America/Chicago" onChange={event => setZone(event.target.value)} /></label>}
+          {proposal.kind === 'Deadline' && <label><input type="checkbox" checked={dateOnly} onChange={event => {
+            setDateOnly(event.target.checked);
+            setDate(event.target.checked ? date.slice(0, 10) : '');
+          }} /> Date only</label>}
+        </>}
       </div>
-      <p className="jh-subtitle">{update.event ? 'Confirming saves the application stage and this calendar event together.' : 'Confirming changes only the application stage. No calendar event will be added.'}</p>
-      <div className="jh-review-actions"><button type="submit" className="jh-btn jh-btn-main">Confirm update</button><button type="button" className="jh-btn jh-btn-quiet" onClick={() => onIgnore(update.id)}>Ignore</button><button type="button" className="jh-link" onClick={() => onDetails(app.id)}>View application</button></div>
+      <div className="jh-review-actions">
+        <button type="submit" className="jh-btn jh-btn-main">Confirm update</button>
+        <button type="button" className="jh-btn jh-btn-quiet" onClick={() => onDecision(update.id, { status: 'ignored' })}>Ignore</button>
+        {matched && <button type="button" className="jh-link" onClick={() => onDetails(matched.id)}>View application</button>}
+      </div>
     </form> : <>
-      <p className="jh-update-result">{update.status === 'accepted' ? 'Confirmed as ' + (update.confirmedStage || app.stage) + (update.event ? '. The application and calendar were updated together.' : '. The application was updated without adding a calendar event.') : 'This suggestion was ignored. The application and calendar were kept as they were.'}</p>
-      <div className="jh-review-actions">{hasNext && <button className="jh-btn jh-btn-main" onClick={onNext}>Next pending update →</button>}<button className="jh-btn" onClick={() => onDetails(app.id)}>View application</button>{update.event && update.status === 'accepted' && <button className="jh-btn jh-btn-quiet" onClick={() => onView('calendar')}>Open calendar</button>}</div>
+      {update.status === 'accepted' && <p className="jh-update-result">Confirmed as {update.confirmedStage}</p>}
+      <div className="jh-review-actions">
+        {hasNext && <button className="jh-btn jh-btn-main" onClick={onNext}>Next pending update</button>}
+        {matched && <button className="jh-btn" onClick={() => onDetails(matched.id)}>View application</button>}
+        {proposal && update.status === 'accepted' && <button className="jh-btn jh-btn-quiet" onClick={() => onView('calendar')}>Open calendar</button>}
+      </div>
     </>}
   </article>;
 }
