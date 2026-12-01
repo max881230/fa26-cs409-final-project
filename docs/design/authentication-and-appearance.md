@@ -1,5 +1,7 @@
 # Demo Authentication and Appearance
 
+> This design records the original browser-only prototype. For the server-backed implementation, see the [technical guide](../architecture.md).
+
 ## Scope
 
 The application implements browser-only demo sign-in using username **demo** and

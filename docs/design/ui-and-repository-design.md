@@ -1,5 +1,7 @@
 # Job Application Helper — UI and Repository Design
 
+> This design records the original browser-only prototype. For the server-backed implementation, see the [technical guide](../architecture.md).
+
 This document records the accepted design of the current React frontend and its
 repository structure. Local discussion notes and tentative development plans live
 in `.openai/local/design/`, which is excluded from version control. Shared design

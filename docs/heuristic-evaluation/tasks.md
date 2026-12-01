@@ -1,5 +1,7 @@
 # Part B prototype tasks
 
+> These tasks describe the original browser-only prototype. For the current demo walkthrough, see the [user guide](../../README.md#try-the-demo).
+
 Sign in with username demo and password demo. A new browser origin starts with
 24 Discover opportunities, 12 tracked applications, and six sample notifications.
 Existing saved workspace data is retained across builds and sign-out. The

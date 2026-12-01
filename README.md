@@ -1,69 +1,36 @@
 # Job Application Helper
 
-A React workspace for finding software engineering roles, tracking applications,
-reviewing recruiting updates, and preparing for interviews. FastAPI and
-PostgreSQL store each account's workspace.
+Find software engineering roles, track where you’ve applied, and turn recruiting emails into interviews and deadlines on your calendar.
 
-## Run locally
+## Try the demo
 
-Use Python 3.11+, Node.js 22.12+, and a local PostgreSQL server. Run these
-commands from the repository root. The Docker command starts a local
-PostgreSQL instance with the development settings in `.env.example`.
+Choose **Open demo** on the sign-in screen. You’ll get the workspace of a UIUC CS undergraduate looking for a new-grad role. The jobs, messages, and meeting links are synthetic. You can try the full review flow without connecting a personal account. To run the app on your own computer, follow the [local setup](server/README.md#run-locally).
 
-```sh
-docker run -d --name cs409-postgres -p 127.0.0.1:55409:5432 \
-  -e POSTGRES_USER=cs409 -e POSTGRES_PASSWORD=local-demo -e POSTGRES_DB=cs409 postgres:17-alpine
-python3 -m venv .venv
-source .venv/bin/activate
-python -m pip install -r server/requirements.txt
-python -m server.cli migrate
-python -m server.cli seed-demo
-npm ci
-npm run build
-python -m uvicorn server.main:app --no-access-log
-```
+1. Open **Updates** and select Figma’s **Technical interview invitation**. Check the proposed stage and the interview time, then choose **Confirm update**.
+2. Open **Calendar**. On November 19, 2026, you’ll see the Figma interview at 2:00 PM Central if you kept the suggested time. Its sample meeting link appears under **Schedule**.
+3. Open **Applications** and select Figma. The stage now reads **Interviewing**. Add a preparation note. You can return to the same demo workspace in this browser while its demo cookie is available.
 
-Open [the local workspace](http://127.0.0.1:8000) and choose **Open demo**.
-The demo uses synthetic roles and recruiting emails for a UIUC CS
-undergraduate seeking new-grad software engineering roles. Reopening the
-demo in the same browser restores that browser's demo workspace. A separate
-browser profile gets its own workspace.
+## Find and track roles
 
-For Vite development, start the API with
-`APP_ORIGIN=http://127.0.0.1:5173 python -m uvicorn server.main:app --no-access-log`
-and run `npm run dev` in a second terminal. Open the Vite URL using
-`127.0.0.1`. Frontend source lives in `client/src/`. The production build
-generates `client/dist/`.
+- In **Discover → Preferences**, save your career level, preferred location, and work arrangement. These choices rank your feed. Use **Search roles** or **Filters** to narrow the current results by company, role, location, work arrangement, or job type. Personal accounts browse software engineering listings from Cloudflare’s public job board.
+- Choose **Save to tracker** to keep a role, or **Apply** to open the employer’s site. When you return, choose **Yes, I applied** if you submitted an application.
+- Choose **Skip** to hide a listing. To bring it back, open **Skipped** and choose **Restore**. Skipping a role preserves its tracked application, notes, and events.
+- In **Applications**, open a role to change its stage, save preparation notes, or check its next interview or deadline.
 
-## Google sign-in and listing refresh
+## Use your Gmail and Google Calendar
 
-See the [backend setup](server/README.md) for the Google redirect URI,
-live listing refresh, ranking, and test commands. Email update request
-and response fields are documented in the [shared contract](shared/email-update-contract.md).
+Choose **Sign in with Google** when available. Gmail and Calendar are optional connections. Use the same Google account for sign-in and each connection.
 
-## Workspace behavior
+| To do this | In the app |
+| --- | --- |
+| Import recruiting mail | In **Updates**, choose **Connect Gmail**. The app checks recent inbox mail and then looks for new messages while the server runs. It reads candidate messages and sends recruiting email text to OpenAI for extraction. |
+| Review a suggestion | Open **Needs review** and expand **Source message** to read the email. Check the application, stage, date, and time zone. For a reschedule, check **Original event**. Choose **Confirm update** to save, or **Ignore** to dismiss. Each decision is final. |
+| Automate clear matches | Enable **Auto-confirm clear matches** in **Updates**. Review is the default. Ambiguous matches and suggestions to create a new application still need your decision. |
+| Export events | In **Calendar**, choose **Connect Google Calendar**. Confirmed interviews and deadlines sync to your primary Google Calendar. A reschedule updates the existing event. Date-only deadlines appear as all-day events. |
+| Find the meeting or assessment | Open **Calendar → Schedule** or the application’s next step. The link appears when the recruiting email supplied one. |
 
-- **Discover** ranks the initial feed using saved career level, location, and
-  work-arrangement preferences. Search and field filters narrow the results
-  for the current visit. Skip moves a role to Skipped, where it can be restored.
-  The tracker keeps the application and its notes when a role is skipped.
-- **Applications** stores stages and preparation notes. The Apply link opens
-  the original listing or careers site. Confirming that you applied updates
-  the stage from Saved to Applied.
-- **Updates** records suggestions for review. Confirmation saves the stage,
-  history, and event together. Ignoring saves the decision. Reschedules and
-  extensions edit existing calendar events. Decisions are final and retries
-  return the stored result.
-- **Calendar** shows appointment times in their recorded time zones. Date-only
-  deadlines show only their dates. Meeting and assessment links appear in
-  the schedule and application details.
-- **Appearance** offers Light, Dark, and System modes and is stored per browser.
+Use **Disconnect Gmail** or **Disconnect Google Calendar** in the corresponding tab to pause that connection. Previously saved updates remain in your workspace. If Calendar shows events waiting to sync, use **Retry sync**.
 
-The earlier browser-only prototype's data remains in browser storage. The
-server-backed demo starts with its own seeded records.
+## Set up or contribute
 
-## Project notes
-
-See the [UI and repository design](docs/design/ui-and-repository-design.md),
-[prototype evaluation tasks](docs/heuristic-evaluation/tasks.md), and
-[dependency advisory record](docs/dependency-advisories.md).
+For installation, live account configuration, listing refresh, and test commands, see the [setup guide](server/README.md). For the request flow, database structure, and sync behavior, see the [technical guide](docs/architecture.md).
