@@ -26,7 +26,7 @@ SCHEDULE = {"startsAt": "2026-11-20T15:30:00-05:00", "timeZone": "America/New_Yo
 
 
 @unittest.skipUnless(TEST_DATABASE, "Set TEST_DATABASE_URL to run the Postgres API tests.")
-class WorkspaceAPITests(unittest.TestCase):
+class DatabaseAPITest(unittest.TestCase):
     def setUp(self):
         schema = "test_" + uuid4().hex
         with psycopg.connect(TEST_DATABASE, autocommit=True) as db:
@@ -41,6 +41,17 @@ class WorkspaceAPITests(unittest.TestCase):
         with psycopg.connect(TEST_DATABASE, autocommit=True) as db:
             db.execute(sql.SQL("DROP SCHEMA {} CASCADE").format(sql.Identifier(schema)))
 
+    def workspace(self, client=None):
+        response = (client or self.client).get("/api/workspace")
+        self.assertEqual(response.status_code, 200, response.text)
+        return response.json()
+
+    def decision(self, suggestion, client=None, **fields):
+        return (client or self.client).post(
+            f"/api/email-updates/{suggestion}/decision", json=fields,
+        )
+
+class WorkspaceAPITests(DatabaseAPITest):
     def open_demo(self, client=None):
         client = client or self.client
         response = client.post("/api/auth/demo")
@@ -48,11 +59,6 @@ class WorkspaceAPITests(unittest.TestCase):
         user = response.json()["user"]
         self.assertTrue(user["demo"])
         return user["id"]
-
-    def workspace(self, client=None):
-        response = (client or self.client).get("/api/workspace")
-        self.assertEqual(response.status_code, 200, response.text)
-        return response.json()
 
     def record(self, message_id, app_id, **fields):
         response = self.client.post("/api/email-updates", json={
@@ -63,11 +69,6 @@ class WorkspaceAPITests(unittest.TestCase):
         })
         self.assertEqual(response.status_code, 200, response.text)
         return response.json()["id"]
-
-    def decision(self, suggestion, client=None, **fields):
-        return (client or self.client).post(
-            f"/api/email-updates/{suggestion}/decision", json=fields,
-        )
 
     def test_shared_cases_through_the_api(self):
         account = self.open_demo()

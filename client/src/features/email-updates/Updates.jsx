@@ -34,7 +34,7 @@ export default function Updates({ state, demo, onDecision, onView, onDetails }) 
       </section>
       <section ref={reviewRef} id="update-review-panel" aria-label="Selected notification">
         <button className="jh-link jh-back-to-inbox" onClick={() => inboxRef.current?.scrollIntoView({ block: 'start' })}>← Back to inbox</button>
-        {selected ? <UpdateReview key={selected.id + ':' + selected.status} update={{ ...selected, received: receivedTime.format(new Date(selected.receivedAt)) }} apps={state.apps} events={state.events} onDecision={onDecision} onView={onView} onDetails={onDetails} hasNext={Boolean(nextPending)} onNext={() => select(nextPending.id)} /> : <p className="jh-empty">No notifications yet.</p>}
+        {selected ? <UpdateReview key={selected.id + ':' + selected.status} update={{ ...selected, received: receivedTime.format(new Date(selected.receivedAt)) }} apps={state.apps} events={state.events} showSource={!demo} onDecision={onDecision} onView={onView} onDetails={onDetails} hasNext={Boolean(nextPending)} onNext={() => select(nextPending.id)} /> : <p className="jh-empty">No notifications yet.</p>}
       </section>
     </div>
   </>;

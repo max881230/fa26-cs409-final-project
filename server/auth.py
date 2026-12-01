@@ -16,6 +16,7 @@ from starlette.responses import RedirectResponse
 
 from .db import connect
 from .demo import PROFILE, seed_demo_workspace
+from .google_providers import SCOPES
 
 
 router = APIRouter(prefix="/api")
@@ -29,6 +30,7 @@ GOOGLE_SCOPES = "openid email profile"
 
 def configure_google(app, settings):
     app.state.google = None
+    app.state.google_services = {}
     if settings.google_enabled:
         oauth = OAuth()
         app.state.google = oauth.register(
@@ -36,6 +38,12 @@ def configure_google(app, settings):
             server_metadata_url="https://accounts.google.com/.well-known/openid-configuration",
             client_kwargs={"scope": GOOGLE_SCOPES, "code_challenge_method": "S256"},
         )
+        for service, scope in SCOPES.items():
+            app.state.google_services[service] = oauth.register(
+                name=service, client_id=settings.google_client_id, client_secret=settings.google_client_secret,
+                server_metadata_url="https://accounts.google.com/.well-known/openid-configuration",
+                client_kwargs={"scope": f"openid {scope}", "code_challenge_method": "S256"},
+            )
         app.add_middleware(
             SessionMiddleware, secret_key=settings.oauth_session_secret, session_cookie="cs409_oauth",
             max_age=600, path="/api/auth/google", https_only=settings.secure_cookies,

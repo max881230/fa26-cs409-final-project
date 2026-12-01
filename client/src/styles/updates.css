@@ -29,3 +29,21 @@
   #cs409-job-ui .jh-back-to-inbox {display:inline-block;margin-bottom:14px;}
   #cs409-job-ui #update-review-panel {scroll-margin-top:16px;}
 }
+
+.jh-google-connection, .jh-google-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}
+.jh-google-connection {
+  justify-content: space-between;
+  margin-bottom: 1rem;
+}
+.jh-google-connection p {
+  margin: 0.25rem 0;
+}
+.jh-source-text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

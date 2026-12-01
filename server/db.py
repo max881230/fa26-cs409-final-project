@@ -18,6 +18,8 @@ class Settings:
     google_client_id: str = ""
     google_client_secret: str = ""
     oauth_session_secret: str = ""
+    openai_api_key: str = ""
+    recruiting_model: str = "gpt-4.1-mini"
 
     @classmethod
     def from_env(cls):
@@ -27,6 +29,8 @@ class Settings:
             os.getenv("GOOGLE_CLIENT_ID", ""),
             os.getenv("GOOGLE_CLIENT_SECRET", ""),
             os.getenv("OAUTH_SESSION_SECRET", ""),
+            os.getenv("OPENAI_API_KEY", ""),
+            os.getenv("RECRUITING_MODEL", "gpt-4.1-mini"),
         )
 
     @property
