@@ -11,6 +11,7 @@ import ApplyDialog from '../features/jobs/ApplyDialog.jsx';
 import Applications from '../features/applications/Applications.jsx';
 import Calendar from '../features/calendar/Calendar.jsx';
 import Updates from '../features/email-updates/Updates.jsx';
+import GoogleConnection from '../features/email-updates/GoogleConnection.jsx';
 
 const headings = {
   discover: 'Discover',
@@ -30,12 +31,16 @@ function withCalendar(workspace, demo) {
 export default function Workspace() {
   const { user, error: authError } = useAuth();
   const [state, setState] = useState(null);
-  const [view, setView] = useState('applications');
+  const [connection] = useState(() => new URLSearchParams(window.location.search).get('connection'));
+  const [view, setView] = useState(() => connection?.startsWith('gmail') ? 'updates'
+    : connection?.startsWith('calendar') ? 'calendar' : 'applications');
   const [selected, setSelected] = useState(null);
   const [pendingApply, setPendingApply] = useState(null);
   const [notice, setNotice] = useState('');
-  const [error, setError] = useState('');
+  const [error, setError] = useState(() => connection?.endsWith('-failed')
+    ? 'Google did not grant access. Connect again and select the same Google account.' : '');
   const saving = useRef(false);
+  const revision = useRef(0);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -45,11 +50,38 @@ export default function Workspace() {
     return () => controller.abort();
   }, [user.id, user.demo]);
 
+  useEffect(() => {
+    if (user.demo || !['updates', 'calendar'].includes(view)) return;
+    const controller = new AbortController();
+    const refresh = async () => {
+      if (saving.current) return;
+      const started = revision.current;
+      try {
+        const workspace = await api('/workspace', 'GET', undefined, controller.signal);
+        if (started === revision.current && !saving.current && !controller.signal.aborted) {
+          setState(withCalendar(workspace, false));
+        }
+      } catch {
+        // A transient poll failure leaves the current workspace usable.
+      }
+    };
+    const timer = window.setInterval(refresh, 15000);
+    return () => { controller.abort(); window.clearInterval(timer); };
+  }, [view, user.id, user.demo]);
+
+  useEffect(() => {
+    if (!connection) return;
+    const url = new URL(window.location.href);
+    url.searchParams.delete('connection');
+    window.history.replaceState(null, '', url);
+  }, [connection]);
+
   const navigate = next => { setView(next); setSelected(null); setNotice(''); setError(''); };
   const openDetails = id => { setView('applications'); setSelected(id); };
   const mutate = async (path, method, body, success) => {
     if (saving.current) return false;
     saving.current = true;
+    revision.current += 1;
     setError('');
     setNotice('');
     try {
@@ -88,6 +120,7 @@ export default function Workspace() {
           onSavePreferences={preferences => mutate('/preferences', 'PUT', preferences, 'Discover preferences saved.')}
           onSkip={skip} onSave={job => track(job, 'Saved')} onDetails={openDetails} onApply={(_event, job) => setPendingApply(job)} /></div>
         <div hidden={view !== 'applications'}><Applications state={state} selected={view === 'applications' ? selected : null} onSelect={setSelected} onView={navigate} onStage={changeStage} onNotes={saveNotes} /></div>
+        {!user.demo && ['updates', 'calendar'].includes(view) && <GoogleConnection key={view} service={view === 'updates' ? 'gmail' : 'calendar'} />}
         {view === 'calendar' && <Calendar state={state} selected={selected} onSelect={setSelected} onStage={changeStage} onNotes={saveNotes} />}
         {view === 'updates' && <Updates state={state} demo={user.demo} onDecision={decide} onView={navigate} onDetails={openDetails} />}
       </>}

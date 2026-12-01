@@ -52,12 +52,10 @@ class MemoryOperations:
         if decision["status"] != "accepted" or stage not in STAGES:
             raise ValueError("Expected an accept or ignore decision")
         proposal = suggestion["event"]
-        allowed = {"status", "stage"}
-        if app_id is None:
-            allowed |= {"appId", "createApplication"}
+        allowed = {"status", "stage", "appId", "createApplication"}
         if proposal:
             allowed.add("when")
-            if proposal["action"] == "replace" and proposal["replacesEventId"] is None:
+            if proposal["action"] == "replace":
                 allowed.add("replacesEventId")
         if decision.keys() - allowed:
             raise ValueError("Decision cannot change those fields")
@@ -65,10 +63,16 @@ class MemoryOperations:
         if decision.get("createApplication"):
             if "newApplication" not in suggestion or "appId" in decision:
                 raise ValueError("Choose a proposed new application or an existing application")
+            proposed = suggestion["newApplication"]
+            if any(
+                all(app[field].strip().lower() == proposed[field].strip().lower() for field in ("company", "role"))
+                for app in self.applications.values()
+            ):
+                raise ValueError("This role is already tracked. Select an existing application.")
             app_id = f"app:{key}"
-            app = {"id": app_id, **suggestion["newApplication"], "events": []}
+            app = {"id": app_id, **proposed, "events": []}
         else:
-            app_id = app_id or decision.get("appId")
+            app_id = decision.get("appId") or app_id
             if app_id not in self.applications:
                 raise ValueError("Choose an application from the workspace")
             app = self.applications[app_id].copy()
@@ -77,7 +81,7 @@ class MemoryOperations:
             when = validate_when(decision.get("when", proposal["when"]), proposal["kind"])
             target = None
             if proposal["action"] == "replace":
-                target_id = proposal["replacesEventId"] or decision.get("replacesEventId")
+                target_id = decision.get("replacesEventId") or proposal["replacesEventId"]
                 target = next(
                     (event for event in app["events"] if event["id"] == target_id), None
                 )

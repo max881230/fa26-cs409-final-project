@@ -1,4 +1,9 @@
-from fastapi import APIRouter, FastAPI, HTTPException, Request, Response
+import asyncio
+import logging
+from contextlib import asynccontextmanager, suppress
+
+import psycopg
+from fastapi import APIRouter, BackgroundTasks, FastAPI, HTTPException, Request, Response
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from psycopg.types.json import Jsonb
@@ -6,7 +11,9 @@ from psycopg.types.json import Jsonb
 from . import auth
 from .auth import DB, User
 from .db import ROOT, Settings
-from .email_updates import decide_suggestion, record_suggestion
+from .email_updates import record_suggestion
+from .google_connections import router as connections, wake_sync
+from .google_sync import decide_and_queue, sync_integrations
 from .models import Decision, EditApplication, Preferences, RecordSuggestion, SkipListing, TrackListing
 from .workspace import activity, change_stage, get_application, get_listing, load_workspace, lookup_applications, track_listing
 
@@ -73,8 +80,11 @@ def record_update(record: RecordSuggestion, db: DB, user: User):
 
 
 @router.post("/email-updates/{update_id}/decision")
-def decide_update(update_id: str, decision: Decision, db: DB, user: User):
-    return decide_suggestion(db, user["id"], update_id, decision)
+def decide_update(update_id: str, decision: Decision, request: Request, tasks: BackgroundTasks, db: DB, user: User):
+    result = decide_and_queue(db, user["id"], update_id, decision)
+    if result["event"]:
+        tasks.add_task(wake_sync, request)
+    return result
 
 
 @router.get("/{path:path}", include_in_schema=False)
@@ -82,9 +92,41 @@ def unknown_api_route(path: str):
     raise HTTPException(404, "API route not found.")
 
 
+@asynccontextmanager
+async def lifespan(app):
+    settings = app.state.settings
+    if not settings.google_enabled:
+        yield
+        return
+    loop = asyncio.get_running_loop()
+    wake = asyncio.Event()
+    app.state.sync_loop = loop
+    app.state.sync_wake = wake
+
+    async def run_sync():
+        while True:
+            wake.clear()
+            try:
+                await asyncio.to_thread(sync_integrations, settings)
+            except psycopg.Error as error:
+                logging.getLogger(__name__).warning("Google integration database unavailable (%s)", type(error).__name__)
+            with suppress(TimeoutError):
+                await asyncio.wait_for(wake.wait(), timeout=60)
+
+    worker = asyncio.create_task(run_sync())
+    try:
+        yield
+    finally:
+        if app.state.sync_loop is loop:
+            app.state.sync_loop = None
+        worker.cancel()
+        with suppress(asyncio.CancelledError):
+            await worker
+
+
 def create_app(settings=None):
     settings = settings or Settings.from_env()
-    app = FastAPI(title="Job Application Helper")
+    app = FastAPI(title="Job Application Helper", lifespan=lifespan)
     app.state.settings = settings
     auth.configure_google(app, settings)
 
@@ -100,6 +142,7 @@ def create_app(settings=None):
         return response
 
     app.include_router(auth.router)
+    app.include_router(connections)
     app.include_router(router)
     dist = ROOT / "client" / "dist"
     if (dist / "index.html").exists():

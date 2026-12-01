@@ -116,8 +116,18 @@ class RecruitingEmailTest(unittest.TestCase):
         self.assertEqual(result["recorded"]["status"], "pending")
         self.assertEqual(result["extraction"]["event"]["kind"], "Interview")
         self.assertIsNone(result["extraction"]["event"]["when"])
-        self.assertIsNone(result["suggestion"]["event"])
+        self.assertIsNone(result["suggestion"]["event"]["when"])
+        decision = case["decision"]
+        key = result["recorded"]["id"]
+        with self.assertRaises(ValueError):
+            self.operations.decide(key, decision)
         self.assertEqual(self.operations.history, [])
+        corrected = self.operations.decide(key, {
+            **decision, "appId": "app-granite-platform",
+            "when": case["record"]["event"]["when"],
+        })
+        self.assertEqual(corrected["appId"], "app-granite-platform")
+        self.assertEqual(corrected["event"]["when"], case["record"]["event"]["when"])
 
     def test_invalid_model_fields_cannot_record_a_suggestion_or_change_the_tracker(self):
         before = self.operations.list_applications()

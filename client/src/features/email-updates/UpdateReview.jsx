@@ -1,9 +1,10 @@
 import React, { useState } from 'react';
 import { STAGES } from '@shared/workspace.js';
 import { eventTime, timedSchedule } from '../../lib/dates.js';
+import { api } from '../../lib/api.js';
 import EventLink from '../../components/ui/EventLink.jsx';
 
-export default function UpdateReview({ update, apps, events, onDecision, onView, onDetails, onNext, hasNext }) {
+export default function UpdateReview({ update, apps, events, onDecision, onView, onDetails, onNext, hasNext, showSource }) {
   const matched = apps.find(app => app.id === update.appId);
   const pending = update.status === 'pending';
   const proposal = update.event;
@@ -17,6 +18,14 @@ export default function UpdateReview({ update, apps, events, onDecision, onView,
   const [date, setDate] = useState(originalDate);
   const [zone, setZone] = useState(originalZone);
   const [error, setError] = useState('');
+  const [source, setSource] = useState(null);
+  const [sourceError, setSourceError] = useState('');
+  const showMessage = event => {
+    if (!event.currentTarget.open || source) return;
+    setSourceError('');
+    api('/email-updates/' + encodeURIComponent(update.id) + '/source')
+      .then(setSource).catch(failure => setSourceError(failure.message));
+  };
   const replacementOptions = events.filter(event => event.app === choice && event.kind === proposal?.kind);
   const originalEvent = events.find(event => event.id === proposal?.replacesEventId);
   const eligible = new Set(update.candidateAppIds || []);
@@ -54,6 +63,11 @@ export default function UpdateReview({ update, apps, events, onDecision, onView,
     <h2 id="update-title">{company && company + ' · '}{update.title}</h2>
     {(matched || update.newApplication) && <p className="jh-subtitle">{matched?.role || update.newApplication.role}</p>}
     <div className="jh-email"><div className="jh-small"><strong>From</strong> {update.from}</div><blockquote>{update.excerpt}</blockquote>
+      {showSource && <details onToggle={showMessage}>
+        <summary>Source message</summary>
+        {source ? <><strong>{source.subject}</strong><div className="jh-source-text">{source.body}</div></>
+          : <p className="jh-small" role="status">{sourceError || 'Loading source message…'}</p>}
+      </details>}
       {proposal && <EventLink event={{ ...proposal, url: proposal.url ?? originalEvent?.url }} />}
     </div>
     {pending ? <form onSubmit={confirm}>

@@ -7,7 +7,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 
 STAGES = ("Saved", "Applied", "Interviewing", "Offered", "Rejected", "Withdrawn")
-SOURCE_ID = re.compile(r"[A-Za-z0-9_-]+")
+SOURCE_ID = re.compile(r"[A-Za-z0-9_-]{1,200}")
 TIMESTAMP = re.compile(
     r"\d{4}-\d{2}-\d{2}T\d{2}:[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z|[+-]\d{2}:[0-5]\d)"
 )
@@ -153,8 +153,7 @@ def record_message(mailbox_id, message, extract, operations):
     if not candidates and company and role and extraction["isApplicationReceipt"]:
         suggestion["newApplication"] = {"company": company, "role": role}
 
-    # The record contract requires a schedule for an event proposal.
-    if extraction["event"] and extraction["event"]["when"] is not None:
+    if extraction["event"]:
         event = extraction["event"].copy()
         original_when = event.pop("originalWhen")
         targets = []
