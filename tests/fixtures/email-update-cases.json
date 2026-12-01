@@ -1,0 +1,270 @@
+{
+  "mailboxId": "demo-mailbox",
+  "applications": [
+    {
+      "id": "app-granite-swe",
+      "company": "Granite Labs",
+      "role": "Software Engineer, New Grad",
+      "stage": "Saved",
+      "events": []
+    },
+    {
+      "id": "app-granite-platform",
+      "company": "Granite Labs",
+      "role": "Platform Engineer, New Grad",
+      "stage": "Applied",
+      "events": []
+    }
+  ],
+  "cases": [
+    {
+      "name": "application-receipt",
+      "message": {
+        "id": "msg-001",
+        "from": "recruiting@granite-labs.example",
+        "receivedAt": "2026-11-16T20:05:00Z",
+        "subject": "Granite Labs received your application",
+        "body": "We received your Software Engineer, New Grad application. No action is needed."
+      },
+      "record": {
+        "appId": "app-granite-swe",
+        "title": "Application received",
+        "excerpt": "We received your Software Engineer, New Grad application. No action is needed.",
+        "suggestedStage": "Applied",
+        "event": null
+      },
+      "recorded": { "id": "gmail:demo-mailbox:msg-001", "status": "pending" },
+      "decision": { "status": "accepted", "stage": "Applied" },
+      "decided": {
+        "id": "gmail:demo-mailbox:msg-001",
+        "status": "accepted",
+        "appId": "app-granite-swe",
+        "confirmedStage": "Applied",
+        "event": null
+      }
+    },
+    {
+      "name": "interview-invitation",
+      "message": {
+        "id": "msg-002",
+        "from": "recruiting@granite-labs.example",
+        "receivedAt": "2026-11-17T15:10:00Z",
+        "subject": "Software Engineer, New Grad interview",
+        "body": "Your technical interview is November 19, 2026 at 2:00 PM Central Time. Join at https://granite-labs.example/meet/swe-technical."
+      },
+      "record": {
+        "appId": "app-granite-swe",
+        "title": "Technical interview invitation",
+        "excerpt": "Your technical interview is November 19, 2026 at 2:00 PM Central Time. Join at https://granite-labs.example/meet/swe-technical.",
+        "suggestedStage": "Interviewing",
+        "event": {
+          "action": "create",
+          "replacesEventId": null,
+          "title": "Technical interview",
+          "kind": "Interview",
+          "when": { "startsAt": "2026-11-19T14:00:00-06:00", "timeZone": "America/Chicago" },
+          "url": "https://granite-labs.example/meet/swe-technical"
+        }
+      },
+      "recorded": { "id": "gmail:demo-mailbox:msg-002", "status": "pending" },
+      "decision": { "status": "accepted", "stage": "Interviewing" },
+      "decided": {
+        "id": "gmail:demo-mailbox:msg-002",
+        "status": "accepted",
+        "appId": "app-granite-swe",
+        "confirmedStage": "Interviewing",
+        "event": {
+          "id": "event:gmail:demo-mailbox:msg-002",
+          "title": "Technical interview",
+          "kind": "Interview",
+          "when": { "startsAt": "2026-11-19T14:00:00-06:00", "timeZone": "America/Chicago" },
+          "url": "https://granite-labs.example/meet/swe-technical"
+        }
+      }
+    },
+    {
+      "name": "interview-reschedule",
+      "message": {
+        "id": "msg-003",
+        "from": "recruiting@granite-labs.example",
+        "receivedAt": "2026-11-18T16:20:00Z",
+        "subject": "Rescheduled Software Engineer, New Grad technical interview",
+        "body": "The technical interview originally set for November 19, 2026 at 2:00 PM Central Time has moved to November 20, 2026 at 3:30 PM Central Time. Use the same meeting link."
+      },
+      "record": {
+        "appId": "app-granite-swe",
+        "title": "Technical interview rescheduled",
+        "excerpt": "The technical interview originally set for November 19, 2026 at 2:00 PM Central Time has moved to November 20, 2026 at 3:30 PM Central Time. Use the same meeting link.",
+        "suggestedStage": "Interviewing",
+        "event": {
+          "action": "replace",
+          "replacesEventId": "event:gmail:demo-mailbox:msg-002",
+          "title": "Technical interview",
+          "kind": "Interview",
+          "when": { "startsAt": "2026-11-20T15:30:00-06:00", "timeZone": "America/Chicago" },
+          "url": null
+        }
+      },
+      "recorded": { "id": "gmail:demo-mailbox:msg-003", "status": "pending" },
+      "decision": { "status": "accepted", "stage": "Interviewing" },
+      "decided": {
+        "id": "gmail:demo-mailbox:msg-003",
+        "status": "accepted",
+        "appId": "app-granite-swe",
+        "confirmedStage": "Interviewing",
+        "event": {
+          "id": "event:gmail:demo-mailbox:msg-002",
+          "title": "Technical interview",
+          "kind": "Interview",
+          "when": { "startsAt": "2026-11-20T15:30:00-06:00", "timeZone": "America/Chicago" },
+          "url": "https://granite-labs.example/meet/swe-technical"
+        }
+      }
+    },
+    {
+      "name": "online-assessment",
+      "message": {
+        "id": "msg-004",
+        "from": "recruiting@granite-labs.example",
+        "receivedAt": "2026-11-19T17:00:00Z",
+        "subject": "Platform Engineer, New Grad coding assessment",
+        "body": "Please complete your online coding assessment by November 25, 2026. Assessment: https://granite-labs.example/assessments/platform."
+      },
+      "record": {
+        "appId": "app-granite-platform",
+        "title": "Online assessment requested",
+        "excerpt": "Please complete your online coding assessment by November 25, 2026. Assessment: https://granite-labs.example/assessments/platform.",
+        "suggestedStage": "Applied",
+        "event": {
+          "action": "create",
+          "replacesEventId": null,
+          "title": "OA due",
+          "kind": "Deadline",
+          "when": { "date": "2026-11-25" },
+          "url": "https://granite-labs.example/assessments/platform"
+        }
+      },
+      "recorded": { "id": "gmail:demo-mailbox:msg-004", "status": "pending" },
+      "decision": { "status": "accepted", "stage": "Applied" },
+      "decided": {
+        "id": "gmail:demo-mailbox:msg-004",
+        "status": "accepted",
+        "appId": "app-granite-platform",
+        "confirmedStage": "Applied",
+        "event": {
+          "id": "event:gmail:demo-mailbox:msg-004",
+          "title": "OA due",
+          "kind": "Deadline",
+          "when": { "date": "2026-11-25" },
+          "url": "https://granite-labs.example/assessments/platform"
+        }
+      }
+    },
+    {
+      "name": "deadline-extension",
+      "message": {
+        "id": "msg-005",
+        "from": "recruiting@granite-labs.example",
+        "receivedAt": "2026-11-23T18:30:00Z",
+        "subject": "Extended Platform Engineer, New Grad assessment deadline",
+        "body": "Your online coding assessment originally due November 25, 2026 is now due November 27, 2026 at 6:00 PM Central Time. Use the same assessment link."
+      },
+      "record": {
+        "appId": "app-granite-platform",
+        "title": "Assessment deadline extended",
+        "excerpt": "Your online coding assessment originally due November 25, 2026 is now due November 27, 2026 at 6:00 PM Central Time. Use the same assessment link.",
+        "suggestedStage": "Applied",
+        "event": {
+          "action": "replace",
+          "replacesEventId": "event:gmail:demo-mailbox:msg-004",
+          "title": "OA due",
+          "kind": "Deadline",
+          "when": { "startsAt": "2026-11-27T18:00:00-06:00", "timeZone": "America/Chicago" },
+          "url": null
+        }
+      },
+      "recorded": { "id": "gmail:demo-mailbox:msg-005", "status": "pending" },
+      "decision": { "status": "accepted", "stage": "Applied" },
+      "decided": {
+        "id": "gmail:demo-mailbox:msg-005",
+        "status": "accepted",
+        "appId": "app-granite-platform",
+        "confirmedStage": "Applied",
+        "event": {
+          "id": "event:gmail:demo-mailbox:msg-004",
+          "title": "OA due",
+          "kind": "Deadline",
+          "when": { "startsAt": "2026-11-27T18:00:00-06:00", "timeZone": "America/Chicago" },
+          "url": "https://granite-labs.example/assessments/platform"
+        }
+      }
+    },
+    {
+      "name": "ambiguous-match",
+      "message": {
+        "id": "msg-006",
+        "from": "recruiting@granite-labs.example",
+        "receivedAt": "2026-11-24T15:05:00Z",
+        "subject": "An update from Granite Labs",
+        "body": "Thank you for applying to Granite Labs. We have decided to move forward with other candidates for this opening."
+      },
+      "record": {
+        "appId": null,
+        "candidateAppIds": ["app-granite-swe", "app-granite-platform"],
+        "title": "Application decision",
+        "excerpt": "Thank you for applying to Granite Labs. We have decided to move forward with other candidates for this opening.",
+        "suggestedStage": "Rejected",
+        "event": null
+      },
+      "recorded": { "id": "gmail:demo-mailbox:msg-006", "status": "pending" },
+      "decision": { "status": "accepted", "appId": "app-granite-platform", "stage": "Rejected" },
+      "decided": {
+        "id": "gmail:demo-mailbox:msg-006",
+        "status": "accepted",
+        "appId": "app-granite-platform",
+        "confirmedStage": "Rejected",
+        "event": null
+      }
+    },
+    {
+      "name": "unmatched-application-receipt",
+      "message": {
+        "id": "msg-007",
+        "from": "recruiting@quarry-systems.example",
+        "receivedAt": "2026-11-24T17:45:00Z",
+        "subject": "Quarry Systems received your application",
+        "body": "We received your application for the Backend Engineer, New Grad role at Quarry Systems."
+      },
+      "record": {
+        "appId": null,
+        "newApplication": { "company": "Quarry Systems", "role": "Backend Engineer, New Grad" },
+        "title": "Application received",
+        "excerpt": "We received your application for the Backend Engineer, New Grad role at Quarry Systems.",
+        "suggestedStage": "Applied",
+        "event": null
+      },
+      "recorded": { "id": "gmail:demo-mailbox:msg-007", "status": "pending" },
+      "decision": { "status": "accepted", "createApplication": true, "stage": "Applied" },
+      "decided": {
+        "id": "gmail:demo-mailbox:msg-007",
+        "status": "accepted",
+        "appId": "app:gmail:demo-mailbox:msg-007",
+        "confirmedStage": "Applied",
+        "event": null
+      }
+    },
+    {
+      "name": "already-processed-replay",
+      "replayOf": "application-receipt",
+      "recorded": { "id": "gmail:demo-mailbox:msg-001", "status": "accepted" },
+      "decision": { "status": "ignored" },
+      "decided": {
+        "id": "gmail:demo-mailbox:msg-001",
+        "status": "accepted",
+        "appId": "app-granite-swe",
+        "confirmedStage": "Applied",
+        "event": null
+      }
+    }
+  ]
+}
