@@ -21,6 +21,11 @@ const headings = {
   updates: 'Email updates',
 };
 
+const listingRefreshTime = new Intl.DateTimeFormat('en-US', {
+  month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'short',
+});
+const demoListingRefresh = '2026-11-17T14:30:00Z';
+
 function withCalendar(workspace, demo) {
   return {
     ...workspace,
@@ -53,7 +58,7 @@ export default function Workspace() {
   }, [user.id, user.demo]);
 
   useEffect(() => {
-    if (user.demo || !['updates', 'calendar'].includes(view)) return;
+    if (user.demo || !['discover', 'updates', 'calendar'].includes(view)) return;
     const controller = new AbortController();
     const refresh = async () => {
       if (saving.current) return;
@@ -67,7 +72,8 @@ export default function Workspace() {
         // A transient poll failure leaves the current workspace usable.
       }
     };
-    const timer = window.setInterval(refresh, 15000);
+    if (view === 'discover') refresh();
+    const timer = window.setInterval(refresh, view === 'discover' ? 60000 : 15000);
     return () => { controller.abort(); window.clearInterval(timer); };
   }, [view, user.id, user.demo]);
 
@@ -117,6 +123,7 @@ export default function Workspace() {
       setDemoResetCount(count => count + 1);
     }
   };
+  const refreshedAt = user.demo ? demoListingRefresh : state?.listingsRefreshedAt;
 
   return <div id="cs409-job-ui" aria-label="Job Application Helper">
     <header className="jh-top"><Brand /><nav className="jh-nav" aria-label="Main navigation">{Object.entries(headings).map(([key, label]) => <button key={key} aria-current={view === key ? 'page' : undefined} onClick={() => navigate(key)}>{key === 'updates' ? 'Updates' : label}{key === 'updates' && state && <> <span id="jh-update-count">{pendingUpdates(state).length}</span></>}</button>)}</nav><div className="jh-header-controls">
@@ -124,7 +131,19 @@ export default function Workspace() {
       <UserMenu />
     </div></header>
     <main key={demoResetCount} className="jh-workspace">
-      <div className="jh-pagehead"><h1>{headings[view]}</h1>{view === 'applications' && state && <button className="jh-btn jh-btn-main" onClick={() => navigate('discover')}>+ Find a job</button>}</div>
+      <div className="jh-pagehead">
+        <h1>{headings[view]}</h1>
+        {view === 'applications' && state && <button className="jh-btn jh-btn-main" onClick={() => navigate('discover')}>+ Find a job</button>}
+        {view === 'discover' && state && <div className="jh-listing-refresh">
+          <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none"
+            stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
+            <circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" />
+          </svg>
+          <span>{user.demo ? 'Demo · ' : 'Daily · '}{refreshedAt
+            ? <>Last refreshed <time dateTime={refreshedAt}>{listingRefreshTime.format(new Date(refreshedAt))}</time></>
+            : 'Awaiting first refresh'}</span>
+        </div>}
+      </div>
       {notice && <div id="jh-notice" role="status">{notice}</div>}
       {(error || authError) && <div id="jh-workspace-error" className="jh-auth-error" role="alert">{error || authError}</div>}
       {!state && !error && <p role="status">Loading your workspace…</p>}

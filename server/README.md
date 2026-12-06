@@ -31,7 +31,7 @@ APP_ORIGIN=http://127.0.0.1:5173 python -m uvicorn server.main:app --no-access-l
 npm run dev
 ```
 
-Open [the Vite workspace](http://127.0.0.1:5173). Vite proxies `/api` to port 8000. To populate or update the personal-account catalog, run `python -m server.cli refresh-listings` while Postgres is running. The demo uses its own seeded catalog.
+Open [the Vite workspace](http://127.0.0.1:5173). Vite proxies `/api` to port 8000. To populate the personal-account catalog on demand, run `python -m server.cli refresh-listings` while Postgres is running. The demo uses its own seeded catalog.
 
 ## Google sign-in
 
@@ -95,19 +95,27 @@ suggestions and sync progress.
 
 ## Discover feed
 
-`refresh-listings` reads published software engineering roles from
-Cloudflare's [public Greenhouse job board API](https://boards-api.greenhouse.io/v1/boards/cloudflare/jobs).
-Greenhouse provides the public read endpoint without authentication. The API
-preserves provider title, location, and listing link. Career level and working
-arrangement use explicit labels in the source. Unlabeled arrangements show
-as Unspecified. [Greenhouse Job Board API documentation](https://docs.greenhouse.io/job-board.html)
+With Google sign-in configured, FastAPI refreshes the personal-account catalog
+on startup if it is due and every 24 hours while the server runs. It checks
+every five minutes for a due refresh and retries at the next check after an
+error. Run `python -m server.cli refresh-listings` to refresh on demand.
+
+The importer reads active, visible software listings from the public
+[SimplifyJobs new-grad board](https://github.com/SimplifyJobs/New-Grad-Positions)
+and [Pitt CSC/Simplify internship board](https://github.com/SimplifyJobs/Summer2027-Internships).
+Listings retain the source company, title, locations, and application URL.
+Their source supplies the job type, New Grad or Intern. The importer uses
+explicit work-arrangement labels and displays Unspecified when absent.
+
+Both snapshots and the last successful refresh timestamp commit in a single
+transaction. A failed refresh preserves the previous snapshot and timestamp.
+Stable IDs include the board and its listing ID. Missing listings leave
+Browse. Prior tracker records and skips retain their listing IDs.
 
 Rankings add 4 points for the selected career level, 2 for a case-insensitive
 location match, and 1 for the selected arrangement. Ties sort by company,
-role, and ID. The same ranking applies to the demo catalog. A refresh keeps
-the listing ID `greenhouse:cloudflare:<Greenhouse job ID>`. Missing listings
-leave Browse. Existing tracker records and skips keep their IDs, including
-when a listing reappears.
+role, and ID. The demo uses the same ranking with a separate synthetic catalog
+and a fixed sample refresh time.
 
 ## Checks
 

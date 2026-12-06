@@ -21,7 +21,8 @@ export default function Discover({ apps, jobs, preferences, demo, skippedJobIds,
   return <section aria-label="Discover opportunities">
     <p className="jh-feed-caption">{demo
       ? 'Fixed sample listings · Apply opens company careers sites.'
-      : 'Cloudflare listings · Refreshed manually by the workspace operator.'}</p>
+      : <>Listings from <a className="jh-link" href="https://github.com/SimplifyJobs/New-Grad-Positions" target="_blank" rel="noopener noreferrer">SimplifyJobs New Grad</a>
+        {' and '}<a className="jh-link" href="https://github.com/SimplifyJobs/Summer2027-Internships" target="_blank" rel="noopener noreferrer">Pitt CSC Internships</a>.</>}</p>
     <details className="jh-discover-filters">
       <summary>Preferences</summary>
       <form className="jh-discover-filter-fields" onSubmit={async event => {

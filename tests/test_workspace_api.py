@@ -4,6 +4,7 @@ import unittest
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 from pathlib import Path
+from threading import Event
 from unittest.mock import patch
 from urllib.parse import parse_qs, urlsplit
 from uuid import uuid4
@@ -15,7 +16,7 @@ from psycopg.conninfo import make_conninfo
 
 from server.auth import SESSION
 from server.db import Settings, connect, migrate
-from server.discovery import normalize_greenhouse, replace_listings
+from server.discovery import LIVE_LISTING_SOURCE, normalize_board, refresh_listings, replace_listings
 from server.main import create_app
 from server.workspace import add_application
 
@@ -28,6 +29,7 @@ SCHEDULE = {"startsAt": "2026-11-20T15:30:00-05:00", "timeZone": "America/New_Yo
 @unittest.skipUnless(TEST_DATABASE, "Set TEST_DATABASE_URL to run the Postgres API tests.")
 class DatabaseAPITest(unittest.TestCase):
     def setUp(self):
+        self.background_listing_refresh = self.enterContext(patch("server.main.refresh_listings"))
         schema = "test_" + uuid4().hex
         with psycopg.connect(TEST_DATABASE, autocommit=True) as db:
             db.execute(sql.SQL("CREATE SCHEMA {}").format(sql.Identifier(schema)))
@@ -182,19 +184,22 @@ class WorkspaceAPITests(DatabaseAPITest):
 
         alice_id = sign_in(alice, "account-a")
         self.assertNotEqual(sign_in(bob, "account-b"), alice_id)
-        initial = normalize_greenhouse([
-            {"id": 101, "title": "Software Engineer, New Grad", "location": {"name": "Chicago (Hybrid)"}, "absolute_url": "https://example.org/101"},
-            {"id": 102, "title": "Backend Engineer Intern", "location": {"name": "Remote (US)"}, "absolute_url": "https://example.org/102"},
-            {"id": 103, "title": "Product Manager", "location": {"name": "Chicago"}, "absolute_url": "https://example.org/103"},
-        ])
-        self.assertEqual(len(initial), 2)
-        with connect(self.settings) as db:
-            replace_listings(db, "greenhouse", initial)
+        initial = [
+            {"id": "simplify:new-grad:101", "company": "Example", "role": "Software Engineer", "location": "Chicago",
+             "workArrangement": "Hybrid", "type": "New Grad", "applyUrl": "https://example.org/101"},
+            {"id": "simplify:intern:102", "company": "Example", "role": "Backend Engineer Intern", "location": "Remote (US)",
+             "workArrangement": "Remote", "type": "Intern", "applyUrl": "https://example.org/102"},
+        ]
+        self.assertIsNone(self.workspace(alice)["listingsRefreshedAt"])
+        with patch("server.discovery.fetch_listings", return_value=initial):
+            self.assertEqual(refresh_listings(self.settings), 2)
         saved_id, intern_id = (job["id"] for job in initial)
         self.assertEqual(alice.put("/api/preferences", json={"careerLevel": "New Grad", "location": "Chicago", "workArrangement": "Hybrid"}).status_code, 200)
         self.assertEqual(bob.put("/api/preferences", json={"careerLevel": "Intern", "location": "Remote", "workArrangement": "Remote"}).status_code, 200)
         self.assertEqual([job["id"] for job in self.workspace(alice)["jobs"]], [saved_id, intern_id])
         self.assertEqual([job["id"] for job in self.workspace(bob)["jobs"]], [intern_id, saved_id])
+        self.assertIsNotNone(self.workspace(alice)["listingsRefreshedAt"])
+        self.assertEqual(self.workspace(alice)["listingsRefreshedAt"], self.workspace(bob)["listingsRefreshedAt"])
 
         self.assertEqual(alice.put(f"/api/tracker/listings/{saved_id}", json={"stage": "Saved"}).status_code, 204)
         self.assertEqual(alice.patch(f"/api/applications/{saved_id}", json={"notes": "Alice's notes"}).status_code, 204)
@@ -204,6 +209,7 @@ class WorkspaceAPITests(DatabaseAPITest):
         self.assertEqual(bob.patch(f"/api/applications/{saved_id}", json={"notes": "Bob's notes"}).status_code, 404)
         self.assertEqual(self.workspace(bob)["skippedJobIds"], [])
         self.open_demo()
+        self.assertIsNone(self.workspace()["listingsRefreshedAt"])
         suggestion = self.record("demo-only", None)
         self.assertEqual(self.decision(suggestion, bob, status="ignored").status_code, 404)
         self.assertEqual(self.client.get("/api/workspace").status_code, 200)
@@ -211,9 +217,9 @@ class WorkspaceAPITests(DatabaseAPITest):
         self.assertEqual(self.client.put(f"/api/tracker/listings/{saved_id}", json={"stage": "Saved"}).status_code, 404)
 
         with connect(self.settings) as db:
-            replace_listings(db, "greenhouse", initial[1:])
+            replace_listings(db, LIVE_LISTING_SOURCE, initial[1:])
         with connect(self.settings) as db:
-            replace_listings(db, "greenhouse", [{**initial[0], "location": "Chicago, IL (Hybrid)"}, initial[1]])
+            replace_listings(db, LIVE_LISTING_SOURCE, [{**initial[0], "location": "Chicago, IL (Hybrid)"}, initial[1]])
         self.assertEqual(alice.post("/api/auth/sign-out").status_code, 204)
         self.assertEqual(alice.get("/api/workspace").status_code, 401)
         self.assertEqual(sign_in(alice, "account-a"), alice_id)
@@ -269,3 +275,47 @@ class WorkspaceAPITests(DatabaseAPITest):
         self.assertEqual(restored["apps"], seeded["apps"])
         self.assertEqual(self.client.post("/api/demo/reset").status_code, 204)
         self.assertEqual(self.workspace()["events"], seeded["events"])
+
+    def test_daily_listing_refresh_preserves_snapshot_on_failure(self):
+        sample = {
+            "id": "101", "company_name": "Example", "title": "Software Engineer", "category": "Software",
+            "active": True, "is_visible": True, "locations": ["Chicago, IL (Hybrid)", "Austin, TX"],
+            "url": "https://example.org/101",
+        }
+        grad = normalize_board([
+            sample, {**sample, "id": "closed", "active": False}, {**sample, "id": "hidden", "is_visible": False},
+            {**sample, "id": "product", "category": "Product"},
+        ], "new-grad", "New Grad")
+        intern = normalize_board([{**sample, "locations": ["Remote (US)"], "category": "Software Engineering"}],
+                                 "intern", "Intern")
+        self.assertEqual([(job["id"], job["type"], job["workArrangement"]) for job in grad + intern], [
+            ("simplify:new-grad:101", "New Grad", "Hybrid"), ("simplify:intern:101", "Intern", "Remote"),
+        ])
+        self.assertEqual(grad[0]["location"], "Chicago, IL (Hybrid) · Austin, TX")
+
+        with patch("server.discovery.fetch_listings", return_value=grad + intern) as fetch:
+            self.assertEqual(refresh_listings(self.settings), 2)
+            self.assertIsNone(refresh_listings(self.settings))
+            fetch.assert_called_once_with()
+        with connect(self.settings) as db:
+            db.execute("UPDATE listing_refreshes SET refreshed_at = now() - interval '25 hours'")
+            before = db.execute("SELECT refreshed_at FROM listing_refreshes").fetchone()
+        with patch("server.discovery.fetch_listings", side_effect=ValueError("Invalid snapshot")):
+            with self.assertRaises(ValueError):
+                refresh_listings(self.settings)
+        with connect(self.settings) as db:
+            self.assertEqual(db.execute("SELECT refreshed_at FROM listing_refreshes").fetchone(), before)
+            self.assertEqual(db.execute("SELECT count(*) AS count FROM listings WHERE active").fetchone()["count"], 2)
+        with patch("server.discovery.fetch_listings", return_value=intern):
+            self.assertEqual(refresh_listings(self.settings), 1)
+        with connect(self.settings) as db:
+            after = db.execute("SELECT refreshed_at FROM listing_refreshes").fetchone()
+            self.assertGreater(after["refreshed_at"], before["refreshed_at"])
+            self.assertEqual(db.execute("SELECT id FROM listings WHERE active").fetchall(), [{"id": intern[0]["id"]}])
+
+    def test_startup_schedules_listing_refresh_for_personal_accounts(self):
+        started = Event()
+        self.background_listing_refresh.side_effect = lambda settings: started.set()
+        settings = replace(self.settings, google_client_id="client", google_client_secret="secret", oauth_session_secret="session")
+        with TestClient(create_app(settings)):
+            self.assertTrue(started.wait(5))

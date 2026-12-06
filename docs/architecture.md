@@ -33,7 +33,7 @@ The migration runner applies SQL files in filename order and records each filena
 
 ## Discover and demo data
 
-The listing refresh is an operator command. It imports Cloudflare’s published SWE roles from Greenhouse. The server ranks active listings by the account’s saved preferences, then the client applies search, filters, and pagination. Demo accounts use the same ranking with a separate seeded catalog and a fixed November 2026 calendar. [Listing import and ranking](../server/discovery.py) · [Demo profile and fixtures](../server/demo.py) · [Refresh command](../server/README.md#discover-feed)
+When Google sign-in is configured, an in-process worker checks when the SimplifyJobs new-grad and Pitt CSC internship feeds were last refreshed. It imports both snapshots into PostgreSQL if 24 hours have elapsed. An advisory lock coordinates workers. The catalog and last successful refresh time commit together. The server ranks active listings by the account’s saved preferences, then the client applies search, filters, and pagination. Demo accounts use the same ranking with a separate seeded catalog, an illustrative refresh timestamp, and a fixed November 2026 calendar. [Listing import and ranking](../server/discovery.py) · [Demo profile and fixtures](../server/demo.py) · [Refresh command](../server/README.md#discover-feed)
 
 ## Verify a change
 

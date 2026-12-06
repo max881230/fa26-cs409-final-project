@@ -3,7 +3,7 @@ from datetime import datetime, timezone
 from fastapi import HTTPException
 from psycopg.types.json import Jsonb
 
-from .discovery import rank_listings
+from .discovery import LIVE_LISTING_SOURCE, rank_listings
 
 
 def get_application(db, account_id, app_id):
@@ -18,7 +18,7 @@ def get_application(db, account_id, app_id):
 
 
 def get_listing(db, user, listing_id):
-    source = "demo" if user["provider"] == "demo" else "greenhouse"
+    source = "demo" if user["provider"] == "demo" else LIVE_LISTING_SOURCE
     row = db.execute(
         "SELECT details FROM listings WHERE id = %s AND source = %s",
         (listing_id, source),
@@ -93,19 +93,18 @@ def lookup_applications(db, account_id):
 
 def load_workspace(db, user):
     account_id = user["id"]
-    source = "demo" if user["provider"] == "demo" else "greenhouse"
+    source = "demo" if user["provider"] == "demo" else LIVE_LISTING_SOURCE
     apps, events = load_tracker(db, account_id)
     skips = [
         row["listing_id"]
         for row in db.execute("SELECT listing_id FROM skips WHERE account_id = %s ORDER BY listing_id", (account_id,))
     ]
-    listings = [
-        row["details"]
-        for row in db.execute(
-            "SELECT details FROM listings WHERE source = %s AND (active OR id = ANY(%s::text[]))",
-            (source, skips),
-        )
-    ]
+    catalog = db.execute(
+        """SELECT (SELECT refreshed_at FROM listing_refreshes WHERE source = %s) AS refreshed_at,
+                  COALESCE(jsonb_agg(details), '[]'::jsonb) AS listings
+           FROM listings WHERE source = %s AND (active OR id = ANY(%s::text[]))""",
+        (source, source, skips),
+    ).fetchone()
     updates = []
     for row in db.execute(
         """SELECT id, proposal, decision FROM email_updates WHERE account_id = %s
@@ -120,5 +119,6 @@ def load_workspace(db, user):
         updates.append(update)
     return {
         "apps": apps, "events": events, "updates": updates, "preferences": user["preferences"],
-        "skippedJobIds": skips, "jobs": rank_listings(listings, user["preferences"]),
+        "skippedJobIds": skips, "jobs": rank_listings(catalog["listings"], user["preferences"]),
+        "listingsRefreshedAt": catalog["refreshed_at"],
     }
