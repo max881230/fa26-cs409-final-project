@@ -19,7 +19,9 @@ export default function Discover({ apps, jobs, preferences, demo, skippedJobIds,
   const filtered = filterJobs(availableJobs, query, filters, skippedJobIds, showSkipped);
   const result = paginate(filtered, page);
   return <section aria-label="Discover opportunities">
-    {demo && <p className="jh-demo-caption">Synthetic listings · Apply opens company careers sites.</p>}
+    <p className="jh-feed-caption">{demo
+      ? 'Fixed sample listings · Apply opens company careers sites.'
+      : 'Cloudflare listings · Refreshed manually by the workspace operator.'}</p>
     <details className="jh-discover-filters">
       <summary>Preferences</summary>
       <form className="jh-discover-filter-fields" onSubmit={async event => {

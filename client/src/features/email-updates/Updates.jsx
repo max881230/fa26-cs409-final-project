@@ -19,7 +19,7 @@ export default function Updates({ state, demo, onDecision, onView, onDetails }) 
   };
 
   return <>
-    {demo && <p className="jh-demo-caption">Synthetic recruiting emails</p>}
+    {demo && <p className="jh-feed-caption">Synthetic recruiting emails</p>}
     <div className="jh-updates-layout">
       <section ref={inboxRef} className="jh-inbox" aria-labelledby="inbox-title">
         <div className="jh-inbox-heading"><h2 id="inbox-title">Inbox</h2></div>
