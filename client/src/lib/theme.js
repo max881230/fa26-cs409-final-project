@@ -1,13 +1,7 @@
 export const THEME_KEY = 'cs409-job-helper:theme:v1';
-export const THEME_OPTIONS = ['light', 'dark', 'system'];
 
 export function normalizeTheme(value) {
-  return THEME_OPTIONS.includes(value) ? value : 'system';
-}
-
-export function resolveTheme(preference, prefersDark) {
-  const theme = normalizeTheme(preference);
-  return theme === 'system' ? (prefersDark ? 'dark' : 'light') : theme;
+  return value === 'dark' ? 'dark' : 'light';
 }
 
 function browserLocalStorage() {
@@ -15,7 +9,7 @@ function browserLocalStorage() {
 }
 
 export function readTheme(storage = browserLocalStorage()) {
-  try { return normalizeTheme(storage?.getItem(THEME_KEY)); } catch { return 'system'; }
+  try { return normalizeTheme(storage?.getItem(THEME_KEY)); } catch { return 'light'; }
 }
 
 export function saveTheme(value, storage = browserLocalStorage()) {

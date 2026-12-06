@@ -1,6 +1,6 @@
 #cs409-job-ui .jh-theme-control {display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12px;}
-#cs409-job-ui .jh-theme-control label {font-weight:650;color:var(--jh-muted);}
-#cs409-job-ui .jh-theme-control select {min-height:40px;max-width:100%;border:1px solid var(--jh-line);border-radius:9px;background:var(--jh-panel);padding:7px 26px 7px 10px;font-size:13px;}
+#cs409-job-ui .jh-theme-control button {display:grid;place-items:center;width:44px;height:44px;padding:0;border:1px solid var(--jh-line);border-radius:9px;background:var(--jh-panel);cursor:pointer;}
+#cs409-job-ui .jh-theme-control button:hover {background:var(--jh-soft);}
 #cs409-job-ui .jh-header-controls {display:flex;align-items:center;gap:18px;}
 #cs409-job-ui .jh-user-menu {display:flex;align-items:center;gap:8px;border-left:1px solid var(--jh-line);padding-left:16px;}
 #cs409-job-ui .jh-avatar {width:32px;height:32px;border:1px solid var(--jh-line);border-radius:50%;background:var(--jh-purple);display:grid;place-items:center;font-size:12px;font-weight:750;flex-shrink:0;}
@@ -71,6 +71,5 @@
   #cs409-job-ui .jh-auth-intro .jh-eyebrow {font-size:9px;letter-spacing:1px;}
 }
 @media(max-width:380px) {
-  #cs409-job-ui .jh-auth-top .jh-theme-control label {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);}
   #cs409-job-ui .jh-auth-intro h1 {font-size:42px;}
 }
