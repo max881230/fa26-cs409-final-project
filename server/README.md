@@ -1,20 +1,37 @@
-# FastAPI backend
+# Set up Job Application Helper
 
-PostgreSQL migrations are in [migrations/](migrations/). From the repository
-root, activate the Python environment from the [local setup](../README.md#run-locally)
-and use these commands.
+## Run locally
+
+Run commands from the repository root. You need Python 3.11+, Node.js 22.12+, npm, and PostgreSQL. The example uses Docker to run PostgreSQL 17 on loopback. If you already have a database, set `DATABASE_URL` in the root `.env` and skip the Docker command. The demo uses the defaults in [.env.example](../.env.example) and requires no provider keys.
 
 ```sh
+docker run -d --name cs409-postgres -p 127.0.0.1:55409:5432 \
+  -e POSTGRES_USER=cs409 -e POSTGRES_PASSWORD=local-demo -e POSTGRES_DB=cs409 postgres:17-alpine
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r server/requirements.txt
 python -m server.cli migrate
 python -m server.cli seed-demo
-python -m server.cli refresh-listings
+npm ci
+npm run build
+python -m uvicorn server.main:app --no-access-log
 ```
 
-`migrate` applies each SQL migration once. `seed-demo` loads the synthetic
-Discover catalog. Opening the demo first creates a separate account for that
-browser and seeds its tracker, events, and email review inbox in one transaction.
-`DATABASE_URL` can point to any local PostgreSQL database. Defaults for the
-local setup are in [the environment example](../.env.example).
+Open the [local workspace](http://127.0.0.1:8000) and choose **Open demo**. On subsequent runs, start the existing database with `docker start cs409-postgres` if it was stopped, activate the virtual environment, and start Uvicorn. After pulling changes, rerun migrations and rebuild the client. FastAPI serves the frontend when `client/dist/index.html` exists at startup.
+
+For frontend development, run the API and Vite in separate terminals. Use the same browser origin throughout so cookies and Google redirects refer to the right workspace.
+
+```sh
+# Terminal 1, with the virtual environment active
+APP_ORIGIN=http://127.0.0.1:5173 python -m uvicorn server.main:app --no-access-log
+```
+
+```sh
+# Terminal 2, from the repository root
+npm run dev
+```
+
+Open [the Vite workspace](http://127.0.0.1:5173). Vite proxies `/api` to port 8000. To populate or update the personal-account catalog, run `python -m server.cli refresh-listings` while Postgres is running. The demo uses its own seeded catalog.
 
 ## Google sign-in
 
