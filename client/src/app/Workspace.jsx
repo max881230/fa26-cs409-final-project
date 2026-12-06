@@ -118,7 +118,7 @@ export default function Workspace() {
       {state && <>
         <div hidden={view !== 'discover'}><Discover apps={state.apps} jobs={state.jobs} preferences={state.preferences} demo={user.demo} skippedJobIds={state.skippedJobIds}
           onSavePreferences={preferences => mutate('/preferences', 'PUT', preferences, 'Discover preferences saved.')}
-          onSkip={skip} onSave={job => track(job, 'Saved')} onDetails={openDetails} onApply={(_event, job) => setPendingApply(job)} /></div>
+          onSkip={skip} onSave={job => track(job, 'Saved')} onApply={(_event, job) => setPendingApply(job)} /></div>
         <div hidden={view !== 'applications'}><Applications state={state} selected={view === 'applications' ? selected : null} onSelect={setSelected} onView={navigate} onStage={changeStage} onNotes={saveNotes} /></div>
         {!user.demo && ['updates', 'calendar'].includes(view) && <GoogleConnection key={view} service={view === 'updates' ? 'gmail' : 'calendar'} />}
         {view === 'calendar' && <Calendar state={state} selected={selected} onSelect={setSelected} onStage={changeStage} onNotes={saveNotes} />}
