@@ -14,7 +14,7 @@ export default function Discover({ apps, jobs, preferences, demo, skippedJobIds,
   const [page, setPage] = useState(1);
   const [profile, setProfile] = useState({ careerLevel: '', location: '', workArrangement: '', ...preferences });
   const editPreference = (field, value) => setProfile(current => ({ ...current, [field]: value }));
-  const activeFilters = Object.values(filters).filter(Boolean).length;
+  const hasFilters = Boolean(query) || Object.values(filters).some(Boolean);
   const availableJobs = untrackedJobs(jobs, apps);
   const skippedCount = availableJobs.filter(job => skippedJobIds.includes(job.id)).length;
   const filtered = filterJobs(availableJobs, query, filters, skippedJobIds, showSkipped);
@@ -22,9 +22,9 @@ export default function Discover({ apps, jobs, preferences, demo, skippedJobIds,
   return <section aria-label="Discover opportunities">
     {!demo && <p className="jh-feed-caption">Listings from <a className="jh-link" href="https://github.com/SimplifyJobs/New-Grad-Positions" target="_blank" rel="noopener noreferrer">SimplifyJobs New Grad</a>
       {' and '}<a className="jh-link" href="https://github.com/SimplifyJobs/Summer2027-Internships" target="_blank" rel="noopener noreferrer">Pitt CSC Internships</a>.</p>}
-    <details className="jh-discover-filters">
-      <summary>Preferences</summary>
-      <form className="jh-discover-filter-fields" onSubmit={async event => {
+    <details className="jh-discover-preferences">
+      <summary className="jh-filter-chip jh-filter-dropdown">Preferences</summary>
+      <form className="jh-preference-fields" onSubmit={async event => {
         event.preventDefault();
         if (await onSavePreferences(profile)) setPage(1);
       }}>
@@ -38,12 +38,34 @@ export default function Discover({ apps, jobs, preferences, demo, skippedJobIds,
         <button type="submit" className="jh-btn">Save preferences</button>
       </form>
     </details>
-    <div className="jh-searchbar"><label className="jh-field">Search roles<input type="search" value={query} placeholder="e.g. Remote intern" onChange={e => { setQuery(e.target.value); setPage(1); }} /></label>{(query || activeFilters > 0) && <button className="jh-btn jh-btn-quiet" onClick={() => { setQuery(''); setFilters(emptyFilters); setPage(1); }}>Clear filters</button>}</div>
-    <details className="jh-discover-filters"><summary>Filters{activeFilters > 0 && ` (${activeFilters})`}</summary><div className="jh-discover-filter-fields">{fields.map(([field, label]) => {
-      const options = [...new Set([filters[field], ...availableJobs.map(job => job[field])])].filter(Boolean).sort();
-      return <label key={field} className="jh-field">{label}<select value={filters[field]} onChange={event => { setFilters(current => ({ ...current, [field]: event.target.value })); setPage(1); }}><option value="">All</option>{options.map(value => <option key={value} value={value}>{value}</option>)}</select></label>;
-    })}</div></details>
-    <div className="jh-filterbar" aria-label="Discover views"><button aria-pressed={!showSkipped} onClick={() => { setShowSkipped(false); setPage(1); }}>Browse</button><button aria-pressed={showSkipped} onClick={() => { setShowSkipped(true); setPage(1); }}>Skipped ({skippedCount})</button></div>
+    <label className="jh-field jh-discover-search">Search roles
+      <input type="search" value={query} placeholder="e.g. Remote intern" onChange={e => { setQuery(e.target.value); setPage(1); }} />
+    </label>
+    <div className="jh-discover-controls" role="group" aria-label="Discover filters">
+      {fields.map(([field, label]) => {
+        const selected = filters[field];
+        const options = [...new Set([selected, ...availableJobs.map(job => job[field])])].filter(Boolean).sort();
+        return <label key={field} className="jh-filter-chip jh-filter-dropdown" data-active={Boolean(selected)}>
+          <span aria-hidden="true">{selected ? `${label}: ${selected}` : label}</span>
+          <select aria-label={label} value={selected} onChange={event => {
+            setFilters(current => ({ ...current, [field]: event.target.value }));
+            setPage(1);
+          }}>
+            <option value="">All</option>
+            {options.map(value => <option key={value} value={value}>{value}</option>)}
+          </select>
+        </label>;
+      })}
+      <button type="button" className="jh-filter-chip" aria-pressed={showSkipped} onClick={() => {
+        setShowSkipped(current => !current);
+        setPage(1);
+      }}>Skipped ({skippedCount})</button>
+      {hasFilters && <button type="button" className="jh-link" onClick={() => {
+        setQuery('');
+        setFilters(emptyFilters);
+        setPage(1);
+      }}>Clear filters</button>}
+    </div>
     <div className="jh-column-head jh-discover-columns" aria-hidden="true"><span>Position</span><span>Location & work arrangement</span><span>Actions</span></div>
     <div className="jh-position-list">{result.items.map(job =>
       <article key={job.id} className="jh-position-row jh-discover-columns" data-match={job.preferenceMatch ?? undefined} aria-label={`${job.company} ${job.role}`}>

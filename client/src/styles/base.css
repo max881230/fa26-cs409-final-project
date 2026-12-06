@@ -76,7 +76,6 @@
 #cs409-job-ui .jh-timeline small {display:block;color:var(--jh-muted);font-size:11px;}
 #cs409-job-ui .jh-note-actions {margin-top:8px;display:flex;justify-content:flex-end;}
 #cs409-job-ui #jh-notice {display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:16px;padding:10px 13px;border-radius:10px;background:var(--jh-mint);color:var(--jh-on-accent);font-size:13px;}
-#cs409-job-ui .jh-searchbar {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;margin-bottom:18px;}
 #cs409-job-ui .jh-sectionlabel {font-size:11px;font-weight:700;letter-spacing:1px;color:var(--jh-muted);margin:0 0 10px;}
 #cs409-job-ui .jh-empty {padding:28px;text-align:center;color:var(--jh-muted);}
 #cs409-job-ui .jh-review {background:var(--jh-panel);border:1.5px solid var(--jh-ink);border-radius:var(--jh-radius);padding:20px;max-width:720px;}
@@ -108,7 +107,7 @@
   #cs409-job-ui .jh-brand {margin-right:0;} #cs409-job-ui .jh-nav {width:100%;margin-left:0;}
   #cs409-job-ui .jh-nav button {padding:8px 9px;font-size:12px;}
   #cs409-job-ui .jh-workspace {padding-top:22px;} #cs409-job-ui h1 {font-size:26px;}
-  #cs409-job-ui .jh-searchbar,#cs409-job-ui .jh-review-fields {grid-template-columns:1fr;}
+  #cs409-job-ui .jh-review-fields {grid-template-columns:1fr;}
   #cs409-job-ui .jh-calendar {display:none;} #cs409-job-ui .jh-agenda {margin-top:0;}
   #cs409-job-ui .jh-summary {gap:16px;} #cs409-job-ui .jh-row {padding:13px 11px;}
   #cs409-job-ui .jh-field input,#cs409-job-ui .jh-field select,#cs409-job-ui .jh-field textarea {font-size:16px;}

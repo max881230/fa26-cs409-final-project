@@ -6,12 +6,20 @@ html,body,#root {margin:0;padding:0;width:100%;min-width:0;background:var(--jh-p
 #cs409-job-ui .jh-mark {font-size:11px;font-weight:750;flex-shrink:0;}
 #cs409-job-ui .jh-nav {margin-left:auto;}
 #cs409-job-ui .jh-position-list {display:grid;gap:8px;}
-#cs409-job-ui .jh-searchbar {align-items:end;}
-#cs409-job-ui .jh-discover-filters {margin-bottom:14px;}
-#cs409-job-ui .jh-discover-filters summary {cursor:pointer;font-size:13px;font-weight:600;}
-#cs409-job-ui .jh-discover-filters summary:focus-visible {outline:3px solid var(--jh-ink);outline-offset:3px;}
-#cs409-job-ui .jh-discover-filter-fields {display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin-top:12px;}
-@media(max-width:1000px) {#cs409-job-ui .jh-discover-filter-fields {grid-template-columns:repeat(2,minmax(0,1fr));}}
+#cs409-job-ui .jh-discover-preferences {margin-bottom:12px;}
+#cs409-job-ui .jh-preference-fields {display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) auto;align-items:end;gap:10px;margin-top:12px;}
+@media(max-width:1000px) {#cs409-job-ui .jh-preference-fields {grid-template-columns:repeat(2,minmax(0,1fr));}}
+#cs409-job-ui .jh-discover-search {margin-bottom:10px;}
+#cs409-job-ui .jh-discover-controls {display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:12px;}
+#cs409-job-ui .jh-filter-chip {position:relative;display:inline-flex;align-items:center;gap:8px;min-height:35px;max-width:min(100%,17rem);padding:6px 12px;border:1px solid var(--jh-line);border-radius:999px;background:var(--jh-panel);font-size:12px;font-weight:650;cursor:pointer;}
+#cs409-job-ui .jh-filter-chip:hover {border-color:var(--jh-ink);}
+#cs409-job-ui .jh-filter-chip[data-active="true"],#cs409-job-ui .jh-filter-chip[aria-pressed="true"],#cs409-job-ui details[open]>.jh-filter-chip {background:var(--jh-mint);color:var(--jh-on-accent);border-color:var(--jh-on-accent);}
+#cs409-job-ui .jh-filter-chip>span {overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+#cs409-job-ui .jh-filter-chip>select {position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;}
+#cs409-job-ui .jh-filter-dropdown::after {content:'';flex:none;width:5px;height:5px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:translateY(-1px) rotate(45deg);}
+#cs409-job-ui .jh-filter-chip::-webkit-details-marker {display:none;}
+#cs409-job-ui .jh-filter-chip:focus-visible,#cs409-job-ui .jh-filter-chip:has(select:focus-visible) {outline:3px solid var(--jh-ink);outline-offset:3px;}
+@media(pointer:coarse) {#cs409-job-ui .jh-filter-chip {min-height:44px;}}
 #cs409-job-ui .jh-column-head {padding:10px 16px;border:1px solid transparent;color:var(--jh-muted);font-size:12px;font-weight:700;letter-spacing:.35px;}
 #cs409-job-ui .jh-discover-columns {display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) minmax(240px,auto);gap:22px;align-items:center;}
 #cs409-job-ui .jh-application-columns {display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) 80px;gap:20px;align-items:center;}
@@ -20,10 +28,10 @@ html,body,#root {margin:0;padding:0;width:100%;min-width:0;background:var(--jh-p
 #cs409-job-ui .jh-position-cell>span,#cs409-job-ui .jh-info-cell {font-size:13px;}
 #cs409-job-ui .jh-position-cell .jh-companyline {margin:0;}
 #cs409-job-ui .jh-match {border-radius:999px;padding:2px 8px;font-size:11px;font-weight:650;background:var(--jh-soft);color:var(--jh-muted);}
-#cs409-job-ui .jh-position-row[data-match="perfect"] {background:color-mix(in srgb,var(--jh-mint) 10%,var(--jh-panel));}
-#cs409-job-ui [data-match="perfect"] .jh-match {background:color-mix(in srgb,var(--jh-mint) 62%,var(--jh-panel));color:var(--jh-on-accent);}
-#cs409-job-ui [data-match="great"] .jh-match {background:color-mix(in srgb,var(--jh-purple) 35%,var(--jh-panel));color:var(--jh-ink);}
-#cs409-job-ui [data-match="good"] .jh-match {background:color-mix(in srgb,var(--jh-yellow) 26%,var(--jh-panel));color:var(--jh-ink);}
+#cs409-job-ui .jh-position-row[data-match="perfect"] {background:color-mix(in srgb,var(--jh-match-mint) 18%,var(--jh-panel));border-color:var(--jh-match-mint);}
+#cs409-job-ui [data-match="perfect"] .jh-match {background:var(--jh-match-mint);color:var(--jh-on-accent);}
+#cs409-job-ui [data-match="great"] .jh-match {background:var(--jh-match-lilac);color:var(--jh-on-accent);}
+#cs409-job-ui [data-match="good"] .jh-match {background:var(--jh-match-gold);color:var(--jh-on-accent);}
 #cs409-job-ui .jh-position-actions {display:flex;gap:8px;align-items:center;justify-content:flex-end;flex-wrap:wrap;}
 #cs409-job-ui .jh-position-row.is-active {background:var(--jh-selected-bg,color-mix(in srgb,var(--jh-mint) 22%,var(--jh-panel)));border-color:var(--jh-ink);}
 @media(hover:hover) {#cs409-job-ui .jh-position-row:hover {transform:translateY(-3px);box-shadow:0 8px 18px color-mix(in srgb,var(--jh-ink) 12%,transparent);border-color:var(--jh-ink);z-index:1;}}
@@ -49,7 +57,7 @@ html,body,#root {margin:0;padding:0;width:100%;min-width:0;background:var(--jh-p
   #cs409-job-ui .jh-nav {margin-left:0;}
   #cs409-job-ui .jh-column-head {display:none;}
   #cs409-job-ui .jh-position-row {grid-template-columns:minmax(0,1fr);gap:12px;}
-  #cs409-job-ui .jh-discover-filter-fields {grid-template-columns:minmax(0,1fr);}
+  #cs409-job-ui .jh-preference-fields {grid-template-columns:minmax(0,1fr);}
   #cs409-job-ui .jh-position-actions {justify-content:flex-start;}
   #cs409-job-ui .jh-info-cell:before {content:'Info';font-size:11px;color:var(--jh-muted);font-weight:700;}
   #cs409-job-ui .jh-application-columns .jh-info-cell:before {content:'Updates';}

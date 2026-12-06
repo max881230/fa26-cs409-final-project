@@ -9,6 +9,9 @@
   --jh-purple: #eee3ff;
   --jh-blue: #e3effb;
   --jh-yellow: #ffedb1;
+  --jh-match-mint: #83dcad;
+  --jh-match-lilac: #dfc7f8;
+  --jh-match-gold: #ffe08a;
   --jh-on-accent: var(--jh-ink);
   --jh-interview-panel: var(--jh-purple);
   --jh-review-panel: var(--jh-yellow);
@@ -32,6 +35,9 @@
   --jh-purple: #d9b8fa;
   --jh-blue: #b9dcf6;
   --jh-yellow: #ffd77d;
+  --jh-match-mint: var(--jh-mint);
+  --jh-match-lilac: #c69bf0;
+  --jh-match-gold: #c79e50;
   --jh-on-accent: #261e29;
   --jh-interview-panel: #493454;
   --jh-review-panel: #483624;

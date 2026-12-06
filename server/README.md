@@ -17,7 +17,7 @@ npm run build
 python -m uvicorn server.main:app --no-access-log
 ```
 
-Open the [local workspace](http://127.0.0.1:8000) and choose **Open demo**. On subsequent runs, start the existing database with `docker start cs409-postgres` if it was stopped, activate the virtual environment, and start Uvicorn. After pulling changes, rerun migrations and rebuild the client. FastAPI serves the frontend when `client/dist/index.html` exists at startup.
+Open the [local workspace](http://127.0.0.1:8000) and choose **Open demo**. On subsequent runs, start the existing database with `docker start cs409-postgres` if it was stopped, activate the virtual environment, and start Uvicorn. After pulling changes, rerun migrations and rebuild the client. Run `python -m server.cli seed-demo` to load updated sample listings while keeping each demo workspace’s saved progress. FastAPI serves the frontend when `client/dist/index.html` exists at startup.
 
 For frontend development, run the API and Vite in separate terminals. Use the same browser origin throughout so cookies and Google redirects refer to the right workspace.
 

@@ -241,7 +241,11 @@ class WorkspaceAPITests(DatabaseAPITest):
         self.assertEqual(self.client.post("/api/auth/sign-out").status_code, 204)
         self.assertEqual(self.open_demo(), first)
         self.assertEqual(self.client.get("/api/applications/demo:figma").json()["notes"], "Only first browser")
-        self.assertTrue(all(job["id"].startswith("demo:") for job in self.workspace()["jobs"]))
+        workspace = self.workspace()
+        self.assertTrue(all(job["id"].startswith("demo:") for job in workspace["jobs"]))
+        tracked_ids = {app["id"] for app in workspace["apps"]}
+        first_untracked = next(job for job in workspace["jobs"] if job["id"] not in tracked_ids)
+        self.assertEqual((first_untracked["id"], first_untracked["preferenceMatch"]), ("demo:asana", "perfect"))
 
     def test_demo_reset_reseeds_only_the_current_workspace(self):
         self.assertEqual(self.client.post("/api/demo/reset").status_code, 401)
