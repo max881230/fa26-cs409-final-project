@@ -19,6 +19,11 @@ html,body,#root {margin:0;padding:0;width:100%;min-width:0;background:var(--jh-p
 #cs409-job-ui .jh-position-cell,#cs409-job-ui .jh-info-cell {display:flex;flex-direction:column;align-items:flex-start;gap:4px;min-width:0;overflow-wrap:anywhere;}
 #cs409-job-ui .jh-position-cell>span,#cs409-job-ui .jh-info-cell {font-size:13px;}
 #cs409-job-ui .jh-position-cell .jh-companyline {margin:0;}
+#cs409-job-ui .jh-match {border-radius:999px;padding:2px 8px;font-size:11px;font-weight:650;background:var(--jh-soft);color:var(--jh-muted);}
+#cs409-job-ui .jh-position-row[data-match="perfect"] {background:color-mix(in srgb,var(--jh-mint) 10%,var(--jh-panel));}
+#cs409-job-ui [data-match="perfect"] .jh-match {background:color-mix(in srgb,var(--jh-mint) 62%,var(--jh-panel));color:var(--jh-on-accent);}
+#cs409-job-ui [data-match="great"] .jh-match {background:color-mix(in srgb,var(--jh-purple) 35%,var(--jh-panel));color:var(--jh-ink);}
+#cs409-job-ui [data-match="good"] .jh-match {background:color-mix(in srgb,var(--jh-yellow) 26%,var(--jh-panel));color:var(--jh-ink);}
 #cs409-job-ui .jh-position-actions {display:flex;gap:8px;align-items:center;justify-content:flex-end;flex-wrap:wrap;}
 #cs409-job-ui .jh-position-row.is-active {background:var(--jh-selected-bg,color-mix(in srgb,var(--jh-mint) 22%,var(--jh-panel)));border-color:var(--jh-ink);}
 @media(hover:hover) {#cs409-job-ui .jh-position-row:hover {transform:translateY(-3px);box-shadow:0 8px 18px color-mix(in srgb,var(--jh-ink) 12%,transparent);border-color:var(--jh-ink);z-index:1;}}

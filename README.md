@@ -16,7 +16,8 @@ To start the demo over, select the reset icon next to the theme button and confi
 
 ## Find and track roles
 
-- In **Discover → Preferences**, save your career level, preferred location, and work arrangement. These choices rank your feed. Use **Search roles** or **Filters** to narrow the current results by company, role, location, work arrangement, or job type. Personal accounts get software roles from the [SimplifyJobs new-grad board](https://github.com/SimplifyJobs/New-Grad-Positions) and the [Pitt CSC internship board](https://github.com/SimplifyJobs/Summer2027-Internships). The server refreshes the shared feed daily and Discover shows the last successful refresh. The demo uses a fixed sample catalog and an illustrative timestamp.
+- In **Discover → Preferences**, save your career level, preferred location, and work arrangement. Roles that meet the most saved preferences appear first. **Perfect match** means a role meets every preference you set. Use **Search roles** or **Filters** to narrow the results.
+- Personal accounts get software roles from the [SimplifyJobs new-grad board](https://github.com/SimplifyJobs/New-Grad-Positions) and the [Pitt CSC internship board](https://github.com/SimplifyJobs/Summer2027-Internships). The server refreshes the shared feed daily and Discover shows the last successful refresh. The demo uses a fixed sample catalog and an illustrative timestamp.
 - Choose **Save to tracker** to keep a role, or **Apply** to open the employer’s site. When you return, choose **Yes, I applied** if you submitted an application. Once you track a listing, it moves out of Discover and is available in **Applications**.
 - Choose **Skip** to hide a listing. To bring it back, open **Skipped** and choose **Restore**.
 - In **Applications**, open a role to change its stage, save preparation notes, or check its next interview or deadline.

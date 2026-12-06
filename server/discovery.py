@@ -16,15 +16,31 @@ SOFTWARE_CATEGORIES = ("Software", "Software Engineering")
 
 
 def rank_listings(listings, preferences):
-    location = preferences.get("location", "").casefold()
+    career_level = preferences.get("careerLevel")
+    location = preferences.get("location", "").strip().casefold()
+    work_arrangement = preferences.get("workArrangement")
+    preference_count = sum(map(bool, (career_level, location, work_arrangement)))
 
-    def score(job):
-        level = job["type"] == preferences.get("careerLevel")
+    def rank(job):
+        level = bool(career_level and job["type"] == career_level)
         place = bool(location and location in job["location"].casefold())
-        arrangement = job["workArrangement"] == preferences.get("workArrangement")
-        return 4 * level + 2 * place + arrangement
+        arrangement = bool(work_arrangement and job["workArrangement"] == work_arrangement)
+        matches = level + place + arrangement
+        if not preference_count:
+            match = None
+        elif not matches:
+            match = "none"
+        elif matches == preference_count:
+            match = "perfect"
+        elif matches == preference_count - 1:
+            match = "great"
+        else:
+            match = "good"
+        weight = 4 * level + 2 * place + arrangement
+        key = (-matches, -weight, job["company"], job["role"], job["id"])
+        return key, {**job, "preferenceMatch": match}
 
-    return sorted(listings, key=lambda job: (-score(job), job["company"], job["role"], job["id"]))
+    return [job for _, job in sorted(map(rank, listings), key=lambda entry: entry[0])]
 
 
 def normalize_board(jobs, board_id, career_level):

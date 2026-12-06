@@ -112,10 +112,13 @@ transaction. A failed refresh preserves the previous snapshot and timestamp.
 Stable IDs include the board and its listing ID. Missing listings leave
 Browse. Prior tracker records and skips retain their listing IDs.
 
-Rankings add 4 points for the selected career level, 2 for a case-insensitive
-location match, and 1 for the selected arrangement. Ties sort by company,
-role, and ID. The demo uses the same ranking with a separate synthetic catalog
-and a fixed sample refresh time.
+Rankings sort by the number of saved preferences a listing meets. Location
+matches are case-insensitive. Ties favor career level, then location, then
+work arrangement, followed by company, role, and ID. Match labels reflect the
+saved preferences. Perfect meets all, Great misses one, Good meets at least
+one and misses more than one, and No match meets none. If the user leaves every
+preference blank, Discover omits the labels. The demo uses the same ranking
+with a separate synthetic catalog and a fixed sample refresh time.
 
 ## Checks
 
