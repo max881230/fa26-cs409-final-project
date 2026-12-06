@@ -12,9 +12,11 @@ Choose **Open demo** on the sign-in screen. You’ll get the workspace of a UIUC
 
 Use the sun or moon button in the header to switch between Light and Dark. Your browser remembers the choice for both the demo and your personal workspace.
 
+To start the demo over, select the reset icon next to the theme button and confirm **Reset demo**. This restores the original sample data and Discover preferences. Your theme choice carries over.
+
 ## Find and track roles
 
-- In **Discover → Preferences**, save your career level, preferred location, and work arrangement. These choices rank your feed. Use **Search roles** or **Filters** to narrow the current results by company, role, location, work arrangement, or job type. Personal accounts browse software engineering listings from Cloudflare’s public job board.
+- In **Discover → Preferences**, save your career level, preferred location, and work arrangement. These choices rank your feed. Use **Search roles** or **Filters** to narrow the current results by company, role, location, work arrangement, or job type. The workspace operator refreshes Cloudflare listings manually. The demo uses a fixed sample catalog.
 - Choose **Save to tracker** to keep a role, or **Apply** to open the employer’s site. When you return, choose **Yes, I applied** if you submitted an application. Once you track a listing, it moves out of Discover and is available in **Applications**.
 - Choose **Skip** to hide a listing. To bring it back, open **Skipped** and choose **Restore**.
 - In **Applications**, open a role to change its stage, save preparation notes, or check its next interview or deadline.

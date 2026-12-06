@@ -11,6 +11,7 @@ from psycopg.types.json import Jsonb
 from . import auth
 from .auth import DB, User
 from .db import ROOT, Settings
+from .demo import reset_demo_workspace
 from .email_updates import record_suggestion
 from .google_connections import router as connections, wake_sync
 from .google_sync import decide_and_queue, sync_integrations
@@ -24,6 +25,14 @@ router = APIRouter(prefix="/api")
 @router.get("/workspace")
 def workspace(db: DB, user: User):
     return load_workspace(db, user)
+
+
+@router.post("/demo/reset", status_code=204)
+def reset_demo(db: DB, user: User):
+    if user["provider"] != "demo":
+        raise HTTPException(403, "Reset is only available in demo workspaces.")
+    reset_demo_workspace(db, user)
+    return Response(status_code=204)
 
 
 @router.get("/applications")

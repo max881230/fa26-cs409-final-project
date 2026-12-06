@@ -41,6 +41,18 @@ def chicago_time(date_time):
     return {"startsAt": f"{date_time}:00-06:00", "timeZone": "America/Chicago"}
 
 
+def reset_demo_workspace(db, user):
+    account_id = user["id"]
+    db.execute("DELETE FROM email_updates WHERE account_id = %s", (account_id,))
+    db.execute("DELETE FROM skips WHERE account_id = %s", (account_id,))
+    db.execute("DELETE FROM applications WHERE account_id = %s", (account_id,))
+    db.execute(
+        "UPDATE accounts SET preferences = %s WHERE id = %s",
+        (Jsonb(PROFILE["preferences"]), account_id),
+    )
+    seed_demo_workspace(db, user)
+
+
 def seed_demo_workspace(db, user):
     if not db.execute("SELECT 1 FROM listings WHERE source = 'demo' LIMIT 1").fetchone():
         load_demo_listings(db)

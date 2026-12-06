@@ -199,6 +199,7 @@ class WorkspaceAPITests(DatabaseAPITest):
         self.assertEqual(alice.put(f"/api/tracker/listings/{saved_id}", json={"stage": "Saved"}).status_code, 204)
         self.assertEqual(alice.patch(f"/api/applications/{saved_id}", json={"notes": "Alice's notes"}).status_code, 204)
         self.assertEqual(alice.put(f"/api/skips/{saved_id}", json={"skipped": True}).status_code, 204)
+        self.assertEqual(alice.post("/api/demo/reset").status_code, 403)
         self.assertEqual(bob.get(f"/api/applications/{saved_id}").status_code, 404)
         self.assertEqual(bob.patch(f"/api/applications/{saved_id}", json={"notes": "Bob's notes"}).status_code, 404)
         self.assertEqual(self.workspace(bob)["skippedJobIds"], [])
@@ -235,3 +236,36 @@ class WorkspaceAPITests(DatabaseAPITest):
         self.assertEqual(self.open_demo(), first)
         self.assertEqual(self.client.get("/api/applications/demo:figma").json()["notes"], "Only first browser")
         self.assertTrue(all(job["id"].startswith("demo:") for job in self.workspace()["jobs"]))
+
+    def test_demo_reset_reseeds_only_the_current_workspace(self):
+        self.assertEqual(self.client.post("/api/demo/reset").status_code, 401)
+        account = self.open_demo()
+        seeded = self.workspace()
+        other = self.enterContext(TestClient(self.app, base_url=self.settings.origin))
+        self.open_demo(other)
+        self.assertEqual(other.patch("/api/applications/demo:figma", json={"notes": "Other demo"}).status_code, 204)
+        other_workspace = self.workspace(other)
+
+        self.assertEqual(self.client.put("/api/tracker/listings/demo:google", json={"stage": "Saved"}).status_code, 204)
+        self.assertEqual(self.client.patch("/api/applications/demo:figma", json={"notes": "Practice notes"}).status_code, 204)
+        self.assertEqual(self.client.put("/api/skips/demo:meta", json={"skipped": True}).status_code, 204)
+        self.assertEqual(self.client.put("/api/preferences", json={
+            "careerLevel": "Intern", "location": "Chicago", "workArrangement": "Remote",
+        }).status_code, 200)
+        self.assertEqual(self.decision("gmail:demo-mailbox:figma-message", status="accepted", stage="Interviewing").status_code, 200)
+        self.assertEqual(self.decision("gmail:demo-mailbox:linear-message", status="ignored").status_code, 200)
+
+        self.assertEqual(self.client.post("/api/demo/reset").status_code, 204)
+        restored = self.workspace()
+        self.assertEqual(self.client.get("/api/session").json()["user"]["id"], account)
+        self.assertEqual(self.workspace(other), other_workspace)
+        for field in ("events", "jobs", "preferences", "skippedJobIds", "updates"):
+            self.assertEqual(restored[field], seeded[field])
+        for app in restored["apps"]:
+            # The seed history date reflects when the demo was opened or reset.
+            app["history"] = [entry["label"] for entry in app["history"]]
+        for app in seeded["apps"]:
+            app["history"] = [entry["label"] for entry in app["history"]]
+        self.assertEqual(restored["apps"], seeded["apps"])
+        self.assertEqual(self.client.post("/api/demo/reset").status_code, 204)
+        self.assertEqual(self.workspace()["events"], seeded["events"])
