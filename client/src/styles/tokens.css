@@ -20,6 +20,7 @@
   --jh-error: #9d2424;
   --jh-error-bg: #fff0ed;
   --jh-shadow: #20231f;
+  --jh-backdrop: #20231f;
   --jh-radius: 16px;
   --jh-offset: 3px;
 }
@@ -46,5 +47,6 @@
   --jh-soft: #3a3141;
   --jh-error: #ffb9b9;
   --jh-error-bg: #4c2b36;
-  --jh-shadow: #150f18;
+  --jh-shadow: #8a6c99;
+  --jh-backdrop: #150f18;
 }

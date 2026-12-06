@@ -7,7 +7,8 @@
 #cs409-job-ui .jh-avatar {width:32px;height:32px;border:1px solid var(--jh-line);border-radius:50%;background:var(--jh-purple);color:var(--jh-on-accent);display:grid;place-items:center;font-size:12px;font-weight:750;flex-shrink:0;}
 #cs409-job-ui .jh-avatar-photo {object-fit:cover;}
 #cs409-job-ui .jh-user-name {font-size:12px;font-weight:650;white-space:nowrap;}
-#cs409-job-ui .jh-user-menu .jh-btn {font-size:12px;padding:7px 10px;}
+#cs409-job-ui .jh-sign-out {background:var(--jh-error-bg);color:var(--jh-error);}
+#cs409-job-ui .jh-sign-out:hover {background:color-mix(in srgb,var(--jh-error) 12%,var(--jh-error-bg));}
 #cs409-job-ui.jh-session-loading {display:grid;place-items:center;}
 #cs409-job-ui .jh-auth-top {justify-content:space-between;}
 #cs409-job-ui .jh-auth-main {flex:1;width:100%;display:grid;place-items:center;padding:clamp(28px,6vh,72px) 0;}
