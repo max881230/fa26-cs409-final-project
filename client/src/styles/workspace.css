@@ -28,6 +28,7 @@ html,body,#root {margin:0;padding:0;width:100%;min-width:0;background:var(--jh-p
 #cs409-job-ui .jh-position-cell>span,#cs409-job-ui .jh-info-cell {font-size:13px;}
 #cs409-job-ui .jh-position-cell .jh-companyline {margin:0;}
 #cs409-job-ui .jh-match {border-radius:999px;padding:2px 8px;font-size:11px;font-weight:650;background:var(--jh-soft);color:var(--jh-muted);}
+#cs409-job-ui [data-match]:not([data-match="none"]) .jh-match {box-shadow:2px 2px 0 var(--jh-shadow);}
 #cs409-job-ui .jh-position-row[data-match="perfect"] {background:color-mix(in srgb,var(--jh-match-mint) 18%,var(--jh-panel));border-color:var(--jh-match-mint);}
 #cs409-job-ui [data-match="perfect"] .jh-match {background:var(--jh-match-mint);color:var(--jh-on-accent);}
 #cs409-job-ui [data-match="great"] .jh-match {background:var(--jh-match-lilac);color:var(--jh-on-accent);}
