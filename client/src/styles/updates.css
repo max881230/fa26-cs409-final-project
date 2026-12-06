@@ -9,7 +9,7 @@
 #cs409-job-ui .jh-inbox-filters button[aria-pressed="true"] {background:var(--jh-ink);color:var(--jh-panel);border-color:var(--jh-ink);}
 #cs409-job-ui .jh-notification {display:flex;flex-direction:column;gap:7px;width:100%;padding:18px;text-align:left;border-bottom:1px solid var(--jh-line);border-left:3px solid transparent;background:var(--jh-panel);cursor:pointer;}
 #cs409-job-ui .jh-notification:last-child {border-bottom:0;}
-#cs409-job-ui .jh-notification.is-selected {border-left-color:var(--jh-ink);background:color-mix(in srgb,var(--jh-mint) 25%,var(--jh-panel));}
+#cs409-job-ui .jh-notification.is-selected {border-left-color:var(--jh-ink);background:var(--jh-selected-bg,color-mix(in srgb,var(--jh-mint) 25%,var(--jh-panel)));}
 #cs409-job-ui .jh-notification:hover {background:color-mix(in srgb,var(--jh-soft) 65%,var(--jh-panel));}
 #cs409-job-ui .jh-notification:focus-visible {outline-offset:-4px;}
 #cs409-job-ui .jh-notification-heading {display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:13px;}
