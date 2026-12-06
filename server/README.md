@@ -66,6 +66,8 @@ view shows the source subject and body for review.
 [Google Gmail sync documentation](https://developers.google.com/workspace/gmail/api/guides/sync)
 
 Confirmed interviews and deadlines are queued with the tracker update.
+Upgrading also queues previously confirmed events from Google accounts for
+export when Calendar is connected.
 Date-only deadlines are all-day events. Timed interviews use a 30-minute
 calendar slot, and timed deadlines use a one-minute slot. Meeting and
 assessment links appear on the calendar event. Reschedules update the

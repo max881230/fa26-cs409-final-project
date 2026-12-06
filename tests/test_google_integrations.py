@@ -13,10 +13,12 @@ import httpx
 from fastapi.testclient import TestClient
 
 from server.auth import SESSION, token_hash
-from server.db import connect
+from server.db import connect, migrate
+from server.email_updates import decide_suggestion
 from server.google_providers import CALENDAR, SCOPES, gmail_message, token_cipher
 from server.google_sync import sync_integrations
 from server.main import create_app
+from server.models import Decision
 from server.recruiting_email_harness import INBOX, fixture_model
 from server.workspace import add_application
 from test_workspace_api import DatabaseAPITest
@@ -242,6 +244,62 @@ class GoogleIntegrationTests(DatabaseAPITest):
         self.assertEqual(self.providers.cursors, ["100"])
         self.assertEqual(len(self.workspace()["updates"]), 7)
         self.assertEqual(self.providers.models.count(CASES["application-receipt"]["message"]["subject"]), 1)
+
+    def test_long_sender_keeps_the_full_source_and_does_not_block_import(self):
+        first = CASES["application-receipt"]["message"]
+        sender = "Recruiting Coordinator " * 14 + "<recruiting@granite-labs.example>"
+        message = {**first, "from": sender}
+        self.providers.messages[first["id"]] = message
+        full_sender = gmail_message(raw_message(message))["from"]
+        self.assertGreater(len(full_sender), 300)
+
+        self.sync()
+        self.sync()
+
+        updates = self.workspace()["updates"]
+        self.assertEqual(len(updates), 7)
+        update_id = CASES["application-receipt"]["recorded"]["id"]
+        first_update = next(update for update in updates if update["id"] == update_id)
+        self.assertEqual(first_update["title"], "Application received")
+        self.assertEqual(first_update["from"], full_sender[:300].rstrip())
+        self.assertEqual(self.client.get(f"/api/email-updates/{update_id}/source").json()["from"], full_sender)
+        self.assertEqual(self.providers.models.count(first["subject"]), 1)
+        self.assertIsNone(self.client.get("/api/integrations").json()["gmailError"])
+
+    def test_migration_backfills_legacy_events_without_resending_synced_events(self):
+        self.sync()
+        self.approve("online-assessment")
+        self.sync()
+        previously_exported = dict(self.providers.events)
+        self.assertEqual(len(previously_exported), 1)
+
+        with connect(self.settings) as db:
+            # Recreate the state before the backfill, with decisions made before Calendar sync existed.
+            db.execute("DELETE FROM schema_migrations WHERE version = '003_backfill_calendar_sync.sql'")
+            for name in ("interview-invitation", "interview-reschedule"):
+                case = CASES[name]
+                decision = Decision(
+                    **case["decision"], replacesEventId=case["record"]["event"]["replacesEventId"],
+                )
+                result = decide_suggestion(db, self.account, case["recorded"]["id"], decision)
+                self.assertEqual(result, case["decided"])
+        before = self.workspace()
+        self.assertEqual(self.client.get("/api/integrations").json()["calendarPending"], 0)
+
+        migrate(self.settings)
+        migrate(self.settings)
+
+        self.assertEqual(self.client.get("/api/integrations").json()["calendarPending"], 1)
+        self.sync()
+        self.assertEqual(self.client.get("/api/integrations").json()["calendarPending"], 0)
+        self.assertEqual(self.workspace(), before)
+        self.assertEqual(len(self.providers.events), 2)
+        self.assertEqual([method for method, _ in self.providers.calendar_requests], ["POST", "POST"])
+        for external_id, event in previously_exported.items():
+            self.assertEqual(self.providers.events[external_id], event)
+        interview = next(event for event in self.providers.events.values() if "interview" in event["summary"])
+        self.assertEqual(interview["start"], {"dateTime": "2026-11-20T15:30:00-06:00", "timeZone": "America/Chicago"})
+        self.assertEqual(interview["location"], CASES["interview-reschedule"]["decided"]["event"]["url"])
 
     def test_server_start_imports_without_a_workspace_request(self):
         finished = Event()

@@ -8,7 +8,7 @@ from psycopg.types.json import Jsonb
 from .db import connect
 from .email_updates import decide_suggestion, record_suggestion
 from .google_providers import Calendar, Gmail, access_token
-from .models import Decision, RecordSuggestion
+from .models import MAX_NAME_LENGTH, Decision, RecordSuggestion
 from .recruiting_email import record_message
 from .recruiting_model import RecruitingModel
 from .workspace import lookup_applications
@@ -54,7 +54,8 @@ class DatabaseOperations:
         return {"applications": self.applications}
 
     def record_suggestion(self, suggestion):
-        record = RecordSuggestion.model_validate(suggestion)
+        # Limit the review summary while keeping the full sender in the source message.
+        record = RecordSuggestion.model_validate({**suggestion, "from": suggestion["from"][:MAX_NAME_LENGTH]})
         update_id = f"gmail:{record.source.mailbox_id}:{record.source.message_id}"
         self.created = self.db.execute(
             "SELECT 1 FROM email_updates WHERE account_id = %s AND id = %s",

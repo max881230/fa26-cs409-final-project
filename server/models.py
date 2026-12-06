@@ -14,7 +14,8 @@ Stage = Literal["Saved", "Applied", "Interviewing", "Offered", "Rejected", "With
 CareerLevel = Literal["", "Intern", "New Grad", "Experienced"]
 Arrangement = Literal["", "Remote", "Hybrid", "In person"]
 Id = Annotated[str, StringConstraints(min_length=1, max_length=500)]
-Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=300)]
+MAX_NAME_LENGTH = 300
+Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=MAX_NAME_LENGTH)]
 SourceId = Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9_-]{1,200}$")]
 TIMESTAMP = re.compile(r"\d{4}-\d{2}-\d{2}T(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d{1,6})?"
                        r"(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)")
