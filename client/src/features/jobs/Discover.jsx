@@ -35,7 +35,7 @@ export default function Discover({ apps, jobs, preferences, demo, skippedJobIds,
         <label className="jh-field">Preferred work arrangement<select value={profile.workArrangement} onChange={event => editPreference('workArrangement', event.target.value)}>
           <option value="">Any</option>{['Remote', 'Hybrid', 'In person'].map(value => <option key={value}>{value}</option>)}
         </select></label>
-        <button type="submit" className="jh-btn">Save preferences</button>
+        <button type="submit" className="jh-btn jh-btn-main">Save preferences</button>
       </form>
     </details>
     <label className="jh-field jh-discover-search">Search roles
@@ -77,7 +77,7 @@ export default function Discover({ apps, jobs, preferences, demo, skippedJobIds,
           <span>{job.role}</span>
         </div>
         <div className="jh-info-cell"><span><strong>Location:</strong> {job.location}</span><span><strong>Work arrangement:</strong> {job.workArrangement}</span><span className="jh-muted">{job.type}</span></div>
-        <div className="jh-position-actions">{showSkipped ? <button className="jh-btn" onClick={() => onSkip(job, false)} aria-label={`Restore ${job.company} ${job.role}`}>Restore</button> : <><button className="jh-btn jh-btn-quiet" onClick={() => onSave(job)}>Save to tracker</button><a className="jh-btn jh-btn-main" href={job.applyUrl} target="_blank" rel="noopener noreferrer" onClick={event => onApply(event, job)} aria-label={`Apply to ${job.company} ${job.role}`}>Apply ↗</a><button className="jh-btn jh-btn-quiet" onClick={() => onSkip(job, true)} aria-label={`Skip ${job.company} ${job.role}`}>Skip</button></>}</div>
+        <div className="jh-position-actions">{showSkipped ? <button className="jh-btn jh-btn-main" onClick={() => onSkip(job, false)} aria-label={`Restore ${job.company} ${job.role}`}>Restore</button> : <><button className="jh-btn jh-btn-main" onClick={() => onSave(job)}>Save to tracker</button><a className="jh-btn jh-btn-main" href={job.applyUrl} target="_blank" rel="noopener noreferrer" onClick={event => onApply(event, job)} aria-label={`Apply to ${job.company} ${job.role}`}>Apply ↗</a><button className="jh-btn jh-btn-quiet" onClick={() => onSkip(job, true)} aria-label={`Skip ${job.company} ${job.role}`}>Skip</button></>}</div>
       </article>
     )}{!result.total && <p className="jh-empty">{showSkipped ? skippedCount ? 'No matching skipped roles.' : 'No skipped roles.' : 'No matching roles.'}</p>}</div>
     <Pagination label="Discover" result={result} onPage={setPage} />

@@ -52,7 +52,7 @@ export default function GoogleConnection({ service }) {
       {connected ? <>
         {isGmail && <label className="jh-small"><input type="checkbox" checked={status.autoConfirm} disabled={busy}
           onChange={event => update('/integrations/gmail', 'PUT', { autoConfirm: event.target.checked })} /> Auto-confirm clear matches</label>}
-        {!isGmail && status.calendarPending > 0 && <button type="button" className="jh-btn" disabled={busy}
+        {!isGmail && status.calendarPending > 0 && <button type="button" className="jh-btn jh-btn-main" disabled={busy}
           onClick={() => update('/integrations/retry', 'POST')}>Retry sync</button>}
         <button type="button" className="jh-btn jh-btn-quiet" disabled={busy}
           onClick={() => update('/integrations/' + service, 'DELETE')}>Disconnect {title}</button>
