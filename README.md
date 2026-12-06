@@ -10,6 +10,8 @@ Choose **Open demo** on the sign-in screen. You’ll get the workspace of a UIUC
 2. Open **Calendar**. On November 19, 2026, you’ll see the Figma interview at 2:00 PM Central if you kept the suggested time. Its sample meeting link appears under **Schedule**.
 3. Open **Applications** and select Figma. The stage now reads **Interviewing**. Add a preparation note. You can return to the same demo workspace in this browser while its demo cookie is available.
 
+Use the sun or moon button in the header to switch between Light and Dark. Your browser remembers the choice for both the demo and your personal workspace.
+
 ## Find and track roles
 
 - In **Discover → Preferences**, save your career level, preferred location, and work arrangement. These choices rank your feed. Use **Search roles** or **Filters** to narrow the current results by company, role, location, work arrangement, or job type. Personal accounts browse software engineering listings from Cloudflare’s public job board.
