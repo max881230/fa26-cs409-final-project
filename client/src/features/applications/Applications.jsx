@@ -23,8 +23,11 @@ export default function Applications({ state, selected, onSelect, onView, onStag
     <div className="jh-summary">
       <div><strong>{state.apps.length}</strong><span>tracked</span></div>
       <div><strong>{state.apps.filter(item => item.stage === 'Interviewing').length}</strong><span>interviewing</span></div>
-      {pending.length > 0 && <button className="jh-btn" onClick={() => onView('updates')}>Review {pending.length} {pending.length === 1 ? 'update' : 'updates'}</button>}
     </div>
+    {pending.length > 0 && <div className="jh-callout">
+      <strong>{pending.length} {pending.length === 1 ? 'update' : 'updates'} to review</strong>
+      <button className="jh-btn" onClick={() => onView('updates')}>Review updates <span aria-hidden="true">→</span></button>
+    </div>}
     <div className="jh-filterbar" aria-label="Filter applications">{['All', ...STAGES].map(value => <button key={value} aria-pressed={filter === value} onClick={() => { setFilter(value); setPage(1); onSelect(null); }}>{value}</button>)}</div>
     <div className={`jh-layout${app ? ' jh-has-detail' : ''}`}>
       <section id="jh-content" aria-label="Tracked positions">

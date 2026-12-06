@@ -35,6 +35,7 @@
 #cs409-job-ui .jh-summary {display:flex;align-items:center;gap:20px;align-items:center;flex-wrap:wrap;margin-bottom:16px;}
 #cs409-job-ui .jh-summary strong {font-size:22px;letter-spacing:-.5px;}
 #cs409-job-ui .jh-summary span {color:var(--jh-muted);font-size:12px;margin-left:5px;}
+#cs409-job-ui .jh-callout {display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;border:1.5px solid var(--jh-ink);border-radius:var(--jh-radius);background:var(--jh-review-panel);color:var(--jh-review-ink);padding:13px 15px;margin-bottom:18px;}
 #cs409-job-ui .jh-filterbar {display:flex;gap:7px;flex-wrap:wrap;margin-bottom:13px;}
 #cs409-job-ui .jh-filterbar button {border:1px solid var(--jh-line);border-radius:999px;padding:6px 11px;font-size:12px;background:var(--jh-panel);}
 #cs409-job-ui .jh-filterbar button[aria-pressed="true"] {background:var(--jh-ink);color:var(--jh-panel);border-color:var(--jh-ink);}
