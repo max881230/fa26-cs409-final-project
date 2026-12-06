@@ -12,6 +12,8 @@ Choose **Open demo** on the sign-in screen. You’ll get the workspace of a UIUC
 
 Use the sun or moon button in the header to switch between Light and Dark. Your browser remembers the choice for both the demo and your personal workspace.
 
+To start the demo over, select the reset icon next to the theme button and confirm **Reset demo**. This restores the original sample data and Discover preferences. Your theme choice carries over.
+
 ## Find and track roles
 
 - In **Discover → Preferences**, save your career level, preferred location, and work arrangement. These choices rank your feed. Use **Search roles** or **Filters** to narrow the current results by company, role, location, work arrangement, or job type. Personal accounts browse software engineering listings from Cloudflare’s public job board.

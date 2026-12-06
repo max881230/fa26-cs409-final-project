@@ -1,6 +1,7 @@
 #cs409-job-ui .jh-theme-control {display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12px;}
-#cs409-job-ui .jh-theme-control button {display:grid;place-items:center;width:44px;height:44px;padding:0;border:1px solid var(--jh-line);border-radius:9px;background:var(--jh-panel);cursor:pointer;}
-#cs409-job-ui .jh-theme-control button:hover {background:var(--jh-soft);}
+#cs409-job-ui .jh-header-icon {display:grid;place-items:center;width:44px;height:44px;padding:0;border:1px solid var(--jh-line);border-radius:9px;background:var(--jh-panel);cursor:pointer;}
+#cs409-job-ui .jh-header-icon:hover {background:var(--jh-soft);}
+#cs409-job-ui .jh-header-actions {display:flex;align-items:center;gap:8px;}
 #cs409-job-ui .jh-header-controls {display:flex;align-items:center;gap:18px;}
 #cs409-job-ui .jh-user-menu {display:flex;align-items:center;gap:8px;border-left:1px solid var(--jh-line);padding-left:16px;}
 #cs409-job-ui .jh-avatar {width:32px;height:32px;border:1px solid var(--jh-line);border-radius:50%;background:var(--jh-purple);color:var(--jh-on-accent);display:grid;place-items:center;font-size:12px;font-weight:750;flex-shrink:0;}

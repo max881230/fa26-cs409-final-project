@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import Brand from '../components/ui/Brand.jsx';
 import ThemeControl from '../features/theme/ThemeControl.jsx';
+import DemoReset from '../features/auth/DemoReset.jsx';
 import UserMenu from '../features/auth/UserMenu.jsx';
 import { useAuth } from '../features/auth/AuthProvider.jsx';
 import { pendingUpdates } from '@shared/workspace.js';
@@ -36,6 +37,7 @@ export default function Workspace() {
     : connection?.startsWith('calendar') ? 'calendar' : 'applications');
   const [selected, setSelected] = useState(null);
   const [pendingApply, setPendingApply] = useState(null);
+  const [demoResetCount, setDemoResetCount] = useState(0);
   const [notice, setNotice] = useState('');
   const [error, setError] = useState(() => connection?.endsWith('-failed')
     ? 'Google did not grant access. Connect again and select the same Google account.' : '');
@@ -107,10 +109,21 @@ export default function Workspace() {
   const skip = (job, skipped) => mutate('/skips/' + encodeURIComponent(job.id), 'PUT', { skipped }, job.company + (skipped ? ' moved to Skipped.' : ' restored.'));
   const decide = (id, decision) => mutate('/email-updates/' + encodeURIComponent(id) + '/decision', 'POST', decision,
     decision.status === 'accepted' ? 'Update confirmed.' : 'Suggestion ignored.');
+  const resetDemo = async () => {
+    if (await mutate('/demo/reset', 'POST', undefined, 'Demo reset.')) {
+      setView('applications');
+      setSelected(null);
+      setPendingApply(null);
+      setDemoResetCount(count => count + 1);
+    }
+  };
 
   return <div id="cs409-job-ui" aria-label="Job Application Helper">
-    <header className="jh-top"><Brand /><nav className="jh-nav" aria-label="Main navigation">{Object.entries(headings).map(([key, label]) => <button key={key} aria-current={view === key ? 'page' : undefined} onClick={() => navigate(key)}>{key === 'updates' ? 'Updates' : label}{key === 'updates' && state && <> <span id="jh-update-count">{pendingUpdates(state).length}</span></>}</button>)}</nav><div className="jh-header-controls"><ThemeControl /><UserMenu /></div></header>
-    <main className="jh-workspace">
+    <header className="jh-top"><Brand /><nav className="jh-nav" aria-label="Main navigation">{Object.entries(headings).map(([key, label]) => <button key={key} aria-current={view === key ? 'page' : undefined} onClick={() => navigate(key)}>{key === 'updates' ? 'Updates' : label}{key === 'updates' && state && <> <span id="jh-update-count">{pendingUpdates(state).length}</span></>}</button>)}</nav><div className="jh-header-controls">
+      <div className="jh-header-actions"><ThemeControl />{user.demo && <DemoReset disabled={!state} onReset={resetDemo} />}</div>
+      <UserMenu />
+    </div></header>
+    <main key={demoResetCount} className="jh-workspace">
       <div className="jh-pagehead"><h1>{headings[view]}</h1>{view === 'applications' && state && <button className="jh-btn jh-btn-main" onClick={() => navigate('discover')}>+ Find a job</button>}</div>
       {notice && <div id="jh-notice" role="status">{notice}</div>}
       {(error || authError) && <div id="jh-workspace-error" className="jh-auth-error" role="alert">{error || authError}</div>}

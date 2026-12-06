@@ -8,7 +8,7 @@ export default function ThemeControl() {
   const label = dark ? 'Switch to light theme' : 'Switch to dark theme';
 
   return <div className="jh-theme-control">
-    <button type="button" aria-label={label} title={label} aria-describedby={!saved ? id : undefined}
+    <button type="button" className="jh-header-icon" aria-label={label} title={label} aria-describedby={!saved ? id : undefined}
       onClick={() => changeTheme(dark ? 'light' : 'dark')}>
       <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none"
         stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
