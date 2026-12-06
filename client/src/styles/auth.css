@@ -5,6 +5,7 @@
 #cs409-job-ui .jh-header-controls {display:flex;align-items:center;gap:18px;}
 #cs409-job-ui .jh-user-menu {display:flex;align-items:center;gap:8px;border-left:1px solid var(--jh-line);padding-left:16px;}
 #cs409-job-ui .jh-avatar {width:32px;height:32px;border:1px solid var(--jh-line);border-radius:50%;background:var(--jh-purple);color:var(--jh-on-accent);display:grid;place-items:center;font-size:12px;font-weight:750;flex-shrink:0;}
+#cs409-job-ui .jh-avatar-photo {object-fit:cover;}
 #cs409-job-ui .jh-user-name {font-size:12px;font-weight:650;white-space:nowrap;}
 #cs409-job-ui .jh-user-menu .jh-btn {font-size:12px;padding:7px 10px;}
 #cs409-job-ui.jh-session-loading {display:grid;place-items:center;}
