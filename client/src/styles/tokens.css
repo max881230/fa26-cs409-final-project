@@ -9,6 +9,9 @@
   --jh-purple: #eee3ff;
   --jh-blue: #e3effb;
   --jh-yellow: #ffedb1;
+  --jh-match-mint: #83dcad;
+  --jh-match-lilac: #dfc7f8;
+  --jh-match-gold: #ffe08a;
   --jh-on-accent: var(--jh-ink);
   --jh-interview-panel: var(--jh-purple);
   --jh-review-panel: var(--jh-yellow);
@@ -17,6 +20,7 @@
   --jh-error: #9d2424;
   --jh-error-bg: #fff0ed;
   --jh-shadow: #20231f;
+  --jh-backdrop: #20231f;
   --jh-radius: 16px;
   --jh-offset: 3px;
 }
@@ -32,6 +36,9 @@
   --jh-purple: #d9b8fa;
   --jh-blue: #b9dcf6;
   --jh-yellow: #ffd77d;
+  --jh-match-mint: var(--jh-mint);
+  --jh-match-lilac: #c69bf0;
+  --jh-match-gold: #c79e50;
   --jh-on-accent: #261e29;
   --jh-interview-panel: #493454;
   --jh-review-panel: #483624;
@@ -40,5 +47,6 @@
   --jh-soft: #3a3141;
   --jh-error: #ffb9b9;
   --jh-error-bg: #4c2b36;
-  --jh-shadow: #150f18;
+  --jh-shadow: #8a6c99;
+  --jh-backdrop: #150f18;
 }

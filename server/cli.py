@@ -2,7 +2,7 @@ import argparse
 
 from .db import Settings, connect, migrate
 from .demo import load_demo_listings
-from .discovery import fetch_listings, replace_listings
+from .discovery import refresh_listings
 
 
 def main():
@@ -18,10 +18,11 @@ def main():
             load_demo_listings(db)
         print("Synthetic demo listings loaded. Open the demo to seed its tracker.")
     else:
-        listings = fetch_listings()
-        with connect(settings) as db:
-            replace_listings(db, "greenhouse", listings)
-        print(f"Refreshed {len(listings)} public Cloudflare SWE listings.")
+        count = refresh_listings(settings, force=True)
+        if count is None:
+            print("Listing refresh already in progress.")
+        else:
+            print(f"Refreshed {count} software listings from SimplifyJobs.")
 
 
 if __name__ == "__main__":

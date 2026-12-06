@@ -11,9 +11,9 @@ export function trackJob(state, job, stage = 'Saved') {
   if (existing) {
     // A bookmark or a second visit must never reset an existing interview/offer.
     if (stage !== 'Applied' || existing.stage !== 'Saved') return state;
-    return { ...state, apps: state.apps.map(app => app.id === job.id ? { ...app, stage: 'Applied', history: [{ label: 'Application submitted', source: 'Just now · Confirmed by you' }, ...app.history] } : app) };
+    return { ...state, apps: state.apps.map(app => app.id === job.id ? { ...app, stage: 'Applied', history: [{ label: 'Application submitted', source: 'Just now · User confirmed' }, ...app.history] } : app) };
   }
-  return { ...state, apps: [...state.apps, { ...job, stage, notes: '', history: [{ label: stage === 'Saved' ? 'Saved for later' : 'Application submitted', source: 'Just now · Confirmed by you' }] }] };
+  return { ...state, apps: [...state.apps, { ...job, stage, notes: '', history: [{ label: stage === 'Saved' ? 'Saved for later' : 'Application submitted', source: 'Just now · User confirmed' }] }] };
 }
 
 export function validDateTime(value) {

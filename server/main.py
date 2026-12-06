@@ -3,6 +3,7 @@ import logging
 from contextlib import asynccontextmanager, suppress
 
 import psycopg
+from httpx import HTTPError
 from fastapi import APIRouter, BackgroundTasks, FastAPI, HTTPException, Request, Response
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
@@ -12,6 +13,7 @@ from . import auth
 from .auth import DB, User
 from .db import ROOT, Settings
 from .demo import reset_demo_workspace
+from .discovery import refresh_listings
 from .email_updates import record_suggestion
 from .google_connections import router as connections, wake_sync
 from .google_sync import decide_and_queue, sync_integrations
@@ -122,15 +124,24 @@ async def lifespan(app):
             with suppress(TimeoutError):
                 await asyncio.wait_for(wake.wait(), timeout=60)
 
-    worker = asyncio.create_task(run_sync())
+    async def run_listing_refresh():
+        while True:
+            try:
+                await asyncio.to_thread(refresh_listings, settings)
+            except (HTTPError, ValueError, psycopg.Error) as error:
+                logging.getLogger(__name__).warning("Discover refresh failed (%s)", type(error).__name__)
+            await asyncio.sleep(300)
+
+    workers = (asyncio.create_task(run_sync()), asyncio.create_task(run_listing_refresh()))
     try:
         yield
     finally:
         if app.state.sync_loop is loop:
             app.state.sync_loop = None
-        worker.cancel()
+        for worker in workers:
+            worker.cancel()
         with suppress(asyncio.CancelledError):
-            await worker
+            await asyncio.gather(*workers)
 
 
 def create_app(settings=None):

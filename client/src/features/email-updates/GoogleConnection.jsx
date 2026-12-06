@@ -42,8 +42,8 @@ export default function GoogleConnection({ service }) {
     <div>
       <strong>{title}</strong>
       <p className="jh-small jh-muted">{isGmail
-        ? 'Recruiting email candidates are sent to OpenAI for extraction. Imports go to review by default.'
-        : 'Confirmed interviews and deadlines sync to your primary calendar.'}</p>
+        ? 'Recruiting email text is sent to OpenAI for extraction.'
+        : 'Exports confirmed events to your primary calendar.'}</p>
       {status && !enabled && <p className="jh-small jh-muted">This connection is unavailable.</p>}
       {!isGmail && status?.calendarPending > 0 && <p className="jh-small">{status.calendarPending} waiting to sync</p>}
       {(error || status?.[service + 'Error']) && <p className="jh-auth-error" role="alert">{error || status[service + 'Error']}</p>}
@@ -52,7 +52,7 @@ export default function GoogleConnection({ service }) {
       {connected ? <>
         {isGmail && <label className="jh-small"><input type="checkbox" checked={status.autoConfirm} disabled={busy}
           onChange={event => update('/integrations/gmail', 'PUT', { autoConfirm: event.target.checked })} /> Auto-confirm clear matches</label>}
-        {!isGmail && status.calendarPending > 0 && <button type="button" className="jh-btn" disabled={busy}
+        {!isGmail && status.calendarPending > 0 && <button type="button" className="jh-btn jh-btn-main" disabled={busy}
           onClick={() => update('/integrations/retry', 'POST')}>Retry sync</button>}
         <button type="button" className="jh-btn jh-btn-quiet" disabled={busy}
           onClick={() => update('/integrations/' + service, 'DELETE')}>Disconnect {title}</button>

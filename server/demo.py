@@ -12,6 +12,7 @@ PROFILE = {
 }
 
 DEMO_ROLES = [
+    ("asana", "Asana", "Software Engineer, New Grad", "New Grad", "San Francisco, CA", "Hybrid", "https://asana.com/jobs"),
     ("figma", "Figma", "Software Engineer, New Grad", "New Grad", "San Francisco, CA", "Hybrid", "https://www.figma.com/careers/"),
     ("notion", "Notion", "Frontend Engineer, New Grad", "New Grad", "San Francisco, CA", "Hybrid", "https://www.notion.com/careers"),
     ("stripe", "Stripe", "Software Engineer, New Grad", "New Grad", "New York, NY", "Hybrid", "https://stripe.com/jobs"),

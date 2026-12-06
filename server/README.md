@@ -17,7 +17,7 @@ npm run build
 python -m uvicorn server.main:app --no-access-log
 ```
 
-Open the [local workspace](http://127.0.0.1:8000) and choose **Open demo**. On subsequent runs, start the existing database with `docker start cs409-postgres` if it was stopped, activate the virtual environment, and start Uvicorn. After pulling changes, rerun migrations and rebuild the client. FastAPI serves the frontend when `client/dist/index.html` exists at startup.
+Open the [local workspace](http://127.0.0.1:8000) and choose **Open demo**. On subsequent runs, start the existing database with `docker start cs409-postgres` if it was stopped, activate the virtual environment, and start Uvicorn. After pulling changes, rerun migrations and rebuild the client. Run `python -m server.cli seed-demo` to load updated sample listings while keeping each demo workspace’s saved progress. FastAPI serves the frontend when `client/dist/index.html` exists at startup.
 
 For frontend development, run the API and Vite in separate terminals. Use the same browser origin throughout so cookies and Google redirects refer to the right workspace.
 
@@ -31,7 +31,7 @@ APP_ORIGIN=http://127.0.0.1:5173 python -m uvicorn server.main:app --no-access-l
 npm run dev
 ```
 
-Open [the Vite workspace](http://127.0.0.1:5173). Vite proxies `/api` to port 8000. To populate or update the personal-account catalog, run `python -m server.cli refresh-listings` while Postgres is running. The demo uses its own seeded catalog.
+Open [the Vite workspace](http://127.0.0.1:5173). Vite proxies `/api` to port 8000. To populate the personal-account catalog on demand, run `python -m server.cli refresh-listings` while Postgres is running. The demo uses its own seeded catalog.
 
 ## Google sign-in
 
@@ -95,19 +95,30 @@ suggestions and sync progress.
 
 ## Discover feed
 
-`refresh-listings` reads published software engineering roles from
-Cloudflare's [public Greenhouse job board API](https://boards-api.greenhouse.io/v1/boards/cloudflare/jobs).
-Greenhouse provides the public read endpoint without authentication. The API
-preserves provider title, location, and listing link. Career level and working
-arrangement use explicit labels in the source. Unlabeled arrangements show
-as Unspecified. [Greenhouse Job Board API documentation](https://docs.greenhouse.io/job-board.html)
+With Google sign-in configured, FastAPI refreshes the personal-account catalog
+on startup if it is due and every 24 hours while the server runs. It checks
+every five minutes for a due refresh and retries at the next check after an
+error. Run `python -m server.cli refresh-listings` to refresh on demand.
 
-Rankings add 4 points for the selected career level, 2 for a case-insensitive
-location match, and 1 for the selected arrangement. Ties sort by company,
-role, and ID. The same ranking applies to the demo catalog. A refresh keeps
-the listing ID `greenhouse:cloudflare:<Greenhouse job ID>`. Missing listings
-leave Browse. Existing tracker records and skips keep their IDs, including
-when a listing reappears.
+The importer reads active, visible software listings from the public
+[SimplifyJobs new-grad board](https://github.com/SimplifyJobs/New-Grad-Positions)
+and [Pitt CSC/Simplify internship board](https://github.com/SimplifyJobs/Summer2027-Internships).
+Listings retain the source company, title, locations, and application URL.
+Their source supplies the job type, New Grad or Intern. The importer uses
+explicit work-arrangement labels and displays Unspecified when absent.
+
+Both snapshots and the last successful refresh timestamp commit in a single
+transaction. A failed refresh preserves the previous snapshot and timestamp.
+Stable IDs include the board and its listing ID. Missing listings leave
+Browse. Prior tracker records and skips retain their listing IDs.
+
+Rankings sort by the number of saved preferences a listing meets. Location
+matches are case-insensitive. Ties favor career level, then location, then
+work arrangement, followed by company, role, and ID. Match labels reflect the
+saved preferences. Perfect meets all, Great misses one, Good meets at least
+one and misses more than one, and No match meets none. If the user leaves every
+preference blank, Discover omits the labels. The demo uses the same ranking
+with a separate synthetic catalog and a fixed sample refresh time.
 
 ## Checks
 
