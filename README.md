@@ -15,8 +15,8 @@ Use the sun or moon button in the header to switch between Light and Dark. Your 
 ## Find and track roles
 
 - In **Discover → Preferences**, save your career level, preferred location, and work arrangement. These choices rank your feed. Use **Search roles** or **Filters** to narrow the current results by company, role, location, work arrangement, or job type. Personal accounts browse software engineering listings from Cloudflare’s public job board.
-- Choose **Save to tracker** to keep a role, or **Apply** to open the employer’s site. When you return, choose **Yes, I applied** if you submitted an application.
-- Choose **Skip** to hide a listing. To bring it back, open **Skipped** and choose **Restore**. Skipping a role preserves its tracked application, notes, and events.
+- Choose **Save to tracker** to keep a role, or **Apply** to open the employer’s site. When you return, choose **Yes, I applied** if you submitted an application. Once you track a listing, it moves out of Discover and is available in **Applications**.
+- Choose **Skip** to hide a listing. To bring it back, open **Skipped** and choose **Restore**.
 - In **Applications**, open a role to change its stage, save preparation notes, or check its next interview or deadline.
 
 ## Use your Gmail and Google Calendar

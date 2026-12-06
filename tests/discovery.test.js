@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { filterJobs } from '../shared/discovery.js';
+import { filterJobs, untrackedJobs } from '../shared/discovery.js';
 import { setJobSkipped } from '../shared/workspace.js';
 import { paginate } from '../shared/pagination.js';
 import { createInitialWorkspace, jobs } from '../client/src/mocks/fixtures.js';
@@ -47,4 +47,17 @@ test('skipping the last page clamps pagination to a nonempty previous page', () 
   const allSkipped = jobs.map(job => job.id);
   assert.equal(paginate(filterJobs(jobs, '', {}, allSkipped), 1).total, 0);
   assert.equal(filterJobs(jobs, '', {}, allSkipped, true).length, 24);
+});
+
+test('tracked listings leave both Discover views while separate postings stay visible', () => {
+  const tracked = jobs[0];
+  const similar = { ...tracked, id: 'another-listing' };
+  const skipped = jobs[1];
+  const listings = [tracked, similar, skipped];
+  const available = untrackedJobs(listings, [{ id: tracked.id, stage: 'Saved' }]);
+  const skippedIds = [tracked.id, skipped.id];
+
+  assert.deepEqual(filterJobs(available, '', {}, skippedIds), [similar]);
+  assert.deepEqual(filterJobs(available, '', {}, skippedIds, true), [skipped]);
+  assert.deepEqual(listings, [tracked, similar, skipped]);
 });
