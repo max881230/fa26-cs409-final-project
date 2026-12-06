@@ -61,7 +61,7 @@ export default function UpdateReview({ update, apps, events, onDecision, onView,
       {pending ? 'Needs review' : update.status === 'accepted' ? 'Confirmed' : 'Ignored'}
     </span><span className="jh-small jh-muted">{update.received}</span></div>
     <h2 id="update-title">{company && company + ' · '}{update.title}</h2>
-    {(matched || update.newApplication) && <p className="jh-subtitle">{matched?.role || update.newApplication.role}</p>}
+    {!pending && (matched || update.newApplication) && <p className="jh-small jh-muted">{matched?.role || update.newApplication.role}</p>}
     <div className="jh-email"><div className="jh-small"><strong>From</strong> {update.from}</div><blockquote>{update.excerpt}</blockquote>
       {showSource && <details onToggle={showMessage}>
         <summary>Source message</summary>

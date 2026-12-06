@@ -57,7 +57,7 @@ def track_listing(db, user, listing_id, stage):
         (account_id, listing_id),
     ).fetchone()
     label = "Saved for later" if stage == "Saved" else "Application submitted"
-    entry = activity(label, "Confirmed by you")
+    entry = activity(label, "User confirmed")
     if app is None:
         add_application(db, account_id, listing_id, job["company"], job["role"], stage, job=job, history=[entry])
     elif app["stage"] == "Saved" and stage == "Applied":

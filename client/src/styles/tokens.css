@@ -14,8 +14,6 @@
   --jh-match-gold: #ffe08a;
   --jh-on-accent: var(--jh-ink);
   --jh-interview-panel: var(--jh-purple);
-  --jh-review-panel: var(--jh-yellow);
-  --jh-review-ink: var(--jh-ink);
   --jh-soft: #f0f0e9;
   --jh-error: #9d2424;
   --jh-error-bg: #fff0ed;
@@ -40,8 +38,6 @@
   --jh-match-gold: #c79e50;
   --jh-on-accent: #261e29;
   --jh-interview-panel: #493454;
-  --jh-review-panel: #483624;
-  --jh-review-ink: #ffe3a6;
   --jh-selected-bg: #324b40;
   --jh-soft: #3a3141;
   --jh-error: #ffb9b9;

@@ -16,7 +16,6 @@
 #cs409-job-ui .jh-muted {color:var(--jh-muted);}
 #cs409-job-ui .jh-top {display:flex;gap:18px;align-items:center;flex-wrap:wrap;padding:14px 18px;border:2px solid var(--jh-ink);border-radius:var(--jh-radius);background:var(--jh-panel);box-shadow:var(--jh-offset) var(--jh-offset) 0 var(--jh-shadow);}
 #cs409-job-ui .jh-brand {display:flex;align-items:center;gap:9px;font-weight:750;letter-spacing:-.3px;}
-#cs409-job-ui .jh-brand small {display:block;font-size:11px;letter-spacing:1px;font-weight:600;color:var(--jh-muted);}
 #cs409-job-ui .jh-mark {display:flex;align-items:center;justify-content:center;background:var(--jh-mint);color:var(--jh-on-accent);border:1.5px solid var(--jh-ink);border-radius:11px;width:35px;height:35px;}
 #cs409-job-ui .jh-nav {display:flex;margin-left:auto;gap:6px;align-items:center;flex-wrap:wrap;}
 #cs409-job-ui .jh-nav button {padding:8px 11px;border-radius:999px;font-size:13px;white-space:nowrap;}
@@ -25,7 +24,6 @@
 #cs409-job-ui .jh-workspace {padding:26px 1px 18px;}
 #cs409-job-ui .jh-pagehead {display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:20px;}
 #cs409-job-ui .jh-eyebrow {font-size:11px;letter-spacing:1.4px;font-weight:700;color:var(--jh-muted);margin-bottom:6px;}
-#cs409-job-ui .jh-subtitle {margin-top:6px;color:var(--jh-muted);font-size:13px;}
 #cs409-job-ui .jh-btn {display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:8px 12px;min-height:37px;background:var(--jh-panel);border:1.5px solid var(--jh-ink);border-radius:10px;font-size:13px;font-weight:600;white-space:normal;text-align:center;}
 #cs409-job-ui .jh-btn-main {background:var(--jh-mint);color:var(--jh-on-accent);box-shadow:2px 2px 0 var(--jh-shadow);}
 #cs409-job-ui .jh-btn-quiet {border-color:var(--jh-line);background:transparent;}
@@ -34,11 +32,9 @@
 #cs409-job-ui .jh-layout {display:grid;grid-template-columns:minmax(0,1fr);gap:18px;align-items:start;}
 #cs409-job-ui .jh-layout.jh-has-detail {grid-template-columns:minmax(0,1fr) clamp(320px,28vw,420px);}
 #cs409-job-ui .jh-layout>* {min-width:0;}
-#cs409-job-ui .jh-summary {display:flex;gap:20px;align-items:center;flex-wrap:wrap;margin-bottom:16px;}
+#cs409-job-ui .jh-summary {display:flex;align-items:center;gap:20px;align-items:center;flex-wrap:wrap;margin-bottom:16px;}
 #cs409-job-ui .jh-summary strong {font-size:22px;letter-spacing:-.5px;}
 #cs409-job-ui .jh-summary span {color:var(--jh-muted);font-size:12px;margin-left:5px;}
-#cs409-job-ui .jh-callout {display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;border:1.5px solid var(--jh-ink);border-radius:var(--jh-radius);background:var(--jh-review-panel);color:var(--jh-review-ink);padding:13px 15px;margin-bottom:18px;}
-#cs409-job-ui .jh-callout p {font-size:12px;margin-top:2px;}
 #cs409-job-ui .jh-filterbar {display:flex;gap:7px;flex-wrap:wrap;margin-bottom:13px;}
 #cs409-job-ui .jh-filterbar button {border:1px solid var(--jh-line);border-radius:999px;padding:6px 11px;font-size:12px;background:var(--jh-panel);}
 #cs409-job-ui .jh-filterbar button[aria-pressed="true"] {background:var(--jh-ink);color:var(--jh-panel);border-color:var(--jh-ink);}
@@ -59,7 +55,6 @@
 #cs409-job-ui .jh-badge[data-stage="Offered"] {background:var(--jh-mint);color:var(--jh-on-accent);}
 #cs409-job-ui #jh-detail {background:var(--jh-panel);border:1.5px solid var(--jh-ink);border-radius:var(--jh-radius);padding:18px;}
 #cs409-job-ui .jh-detail-top {display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:18px;}
-#cs409-job-ui .jh-detail-top span {font-size:11px;letter-spacing:1px;color:var(--jh-muted);font-weight:650;}
 #cs409-job-ui .jh-close {border:1px solid var(--jh-line);border-radius:8px;width:30px;height:30px;font-size:19px;}
 #cs409-job-ui .jh-detail-role {margin:4px 0 14px;color:var(--jh-muted);font-size:13px;}
 #cs409-job-ui .jh-field {display:grid;gap:5px;min-width:0;font-size:12px;}

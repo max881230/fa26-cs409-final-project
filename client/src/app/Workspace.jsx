@@ -26,9 +26,16 @@ const listingRefreshTime = new Intl.DateTimeFormat('en-US', {
 });
 const demoListingRefresh = '2026-11-17T14:30:00Z';
 
-function withCalendar(workspace, demo) {
+function prepareWorkspace(workspace, demo) {
   return {
     ...workspace,
+    apps: workspace.apps.map(app => ({
+      ...app,
+      history: app.history.map(entry => ({
+        ...entry,
+        source: entry.source?.replace(/(^| · )Confirmed by you$/, '$1User confirmed'),
+      })),
+    })),
     events: workspace.events.map(calendarEvent),
     today: demo ? DEMO_TODAY : new Date().toLocaleDateString('sv-SE'),
   };
@@ -52,7 +59,7 @@ export default function Workspace() {
   useEffect(() => {
     const controller = new AbortController();
     api('/workspace', 'GET', undefined, controller.signal)
-      .then(workspace => setState(withCalendar(workspace, user.demo)))
+      .then(workspace => setState(prepareWorkspace(workspace, user.demo)))
       .catch(failure => { if (!controller.signal.aborted) setError(failure.message); });
     return () => controller.abort();
   }, [user.id, user.demo]);
@@ -66,7 +73,7 @@ export default function Workspace() {
       try {
         const workspace = await api('/workspace', 'GET', undefined, controller.signal);
         if (started === revision.current && !saving.current && !controller.signal.aborted) {
-          setState(withCalendar(workspace, false));
+          setState(prepareWorkspace(workspace, false));
         }
       } catch {
         // A transient poll failure leaves the current workspace usable.
@@ -94,13 +101,13 @@ export default function Workspace() {
     setNotice('');
     try {
       await api(path, method, body);
-      setState(withCalendar(await api('/workspace'), user.demo));
+      setState(prepareWorkspace(await api('/workspace'), user.demo));
       setNotice(success);
       return true;
     } catch (failure) {
       if (failure.status === 409) {
         const current = await api('/workspace').catch(() => null);
-        if (current) setState(withCalendar(current, user.demo));
+        if (current) setState(prepareWorkspace(current, user.demo));
       }
       setError(failure.message);
       return false;
