@@ -20,7 +20,9 @@ To start the demo over, select the reset icon next to the theme button and confi
 - Personal accounts get software roles from the [SimplifyJobs new-grad board](https://github.com/SimplifyJobs/New-Grad-Positions) and the [Pitt CSC internship board](https://github.com/SimplifyJobs/Summer2027-Internships). The server refreshes the shared feed daily and Discover shows the last successful refresh. The demo uses a fixed sample catalog and an illustrative timestamp.
 - Choose **Save to tracker** to keep a role, or **Apply** to open the employer’s site. When you return, choose **Yes, I applied** if you submitted an application. Once you track a listing, it moves out of Discover and is available in **Applications**.
 - Choose **Skip** to hide a listing. To bring it back, open **Skipped** and choose **Restore**.
-- In **Applications**, open a role to change its stage, save preparation notes, or check its next interview or deadline.
+- In **Applications**, open a role to change its stage, save preparation notes,
+  check its next event, or remove it. In **Updates**, you can also enter a company
+  and role when confirming a suggestion for an untracked application.
 
 ## Use your Gmail and Google Calendar
 
@@ -38,4 +40,8 @@ Use **Disconnect Gmail** or **Disconnect Google Calendar** in the corresponding 
 
 ## Set up or contribute
 
-For installation, live account configuration, listing refresh, and test commands, see the [setup guide](server/README.md). For the request flow, database structure, and sync behavior, see the [technical guide](docs/architecture.md).
+For installation, demo data, provider configuration, and test commands, see the
+[setup guide](server/README.md). The [architecture guide](docs/architecture.md)
+describes the running FastAPI and PostgreSQL app. If you are moving the backend
+to JavaScript, start with the [migration handoff](docs/backend-migration.md) for
+the API inventory, migration order, and acceptance checks.
