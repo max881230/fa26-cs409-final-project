@@ -88,6 +88,9 @@ first connection. It then checks Gmail history approximately once a minute.
 If Gmail expires the history cursor, the scan uses the same 15-day window.
 Queued IDs and processed source messages survive restarts. The Updates
 view shows the source subject and body for review.
+The importer skips clearly identified LinkedIn job alerts before extraction.
+The model is instructed to skip other job recommendations and digests while
+keeping direct recruiting messages about the recipient.
 [Google Gmail sync documentation](https://developers.google.com/workspace/gmail/api/guides/sync)
 
 Confirmed interviews and deadlines are queued with the tracker update.

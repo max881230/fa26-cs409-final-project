@@ -246,6 +246,34 @@ class GoogleIntegrationTests(DatabaseAPITest):
         self.assertEqual(len(self.workspace()["updates"]), 7)
         self.assertEqual(self.providers.models.count(CASES["application-receipt"]["message"]["subject"]), 1)
 
+    def test_linkedin_job_alerts_are_skipped_without_discarding_direct_recruiting_mail(self):
+        interview = CASES["interview-invitation"]["message"]
+        alert_by_name = {
+            "id": "alert-name", "from": "LinkedIn Job Alerts <jobs-noreply@linkedin.com>",
+            "subject": "New software jobs near you", "body": "Apply to any of these job recommendations.",
+            "receivedAt": "2026-11-17T13:00:00Z",
+        }
+        alert_by_subject = {
+            **alert_by_name, "id": "alert-subject", "from": "LinkedIn <notifications@e.linkedin.com>",
+            "subject": "Your job alert for Software Engineer",
+        }
+        self.providers.messages = {
+            interview["id"]: {**interview, "from": "Recruiting Coordinator <recruiting@linkedin.com>"},
+            alert_by_name["id"]: alert_by_name,
+            alert_by_subject["id"]: alert_by_subject,
+        }
+        self.sync()
+        self.sync()
+
+        self.assertEqual(self.providers.models, [interview["subject"]])
+        self.assertEqual([item["id"] for item in self.workspace()["updates"]],
+                         [CASES["interview-invitation"]["recorded"]["id"]])
+        with connect(self.settings) as db:
+            skipped = db.execute(
+                "SELECT id FROM gmail_messages WHERE processed AND payload IS NULL ORDER BY id",
+            ).fetchall()
+        self.assertEqual([row["id"] for row in skipped], [alert_by_name["id"], alert_by_subject["id"]])
+
     def test_long_sender_keeps_the_full_source_and_does_not_block_import(self):
         first = CASES["application-receipt"]["message"]
         sender = "Recruiting Coordinator " * 14 + "<recruiting@granite-labs.example>"
