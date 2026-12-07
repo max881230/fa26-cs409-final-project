@@ -43,14 +43,25 @@ The migration runner applies SQL files in filename order and records each filena
 
 ## How a message becomes a calendar event
 
-1. **Discover mail.** With Google configured, FastAPI starts an in-process worker. It wakes on a connection or sync request and otherwise checks about once a minute while the server runs. An initial Gmail scan looks back 15 days. Later scans use the saved history cursor. The worker persists discovered message IDs and the new cursor together, so a restart can resume queued work. A PostgreSQL advisory lock coordinates workers per account. [Sync worker](../server/google_sync.py)
+1. **Discover mail.** In automatic mode with Google configured, FastAPI starts an in-process worker. It wakes on a connection or sync request and otherwise checks about once a minute while the server runs. An initial Gmail scan looks back 15 days. Later scans use the saved history cursor. The worker persists discovered message IDs and the new cursor together, so a restart can resume queued work. A PostgreSQL advisory lock coordinates sync per account. [Sync worker](../server/google_sync.py)
 2. **Extract and match.** The worker filters candidate messages, then sends the sender, subject, receipt time, and up to 16,000 body characters to the configured OpenAI or NCSA Lumen model. The model returns a structured proposal. Application code validates it and resolves application and event IDs within the user’s workspace. An unclear match goes to review. A replay with the same account, mailbox, and message ID returns the existing suggestion. [Model adapter](../server/recruiting_model.py) · [Matching logic](../server/recruiting_email.py)
 3. **Apply the decision.** Reviewers can correct the application, stage, schedule, or replacement event. Accepting saves the decision, stage history, any event change, and its Calendar queue entry in one transaction. Ignoring records the decision alone. The first terminal decision wins. Opt-in auto-confirm uses the same decision path and requires an existing match supported by the email, an allowed stage transition, and a resolved schedule and target where applicable. [Request and decision contract](../shared/email-update-contract.md) · [Decision implementation](../server/email_updates.py)
 4. **Export the event.** With Calendar connected, the worker writes to the account’s primary calendar. A stable Google event ID lets it recover when an insert succeeds but the response is lost. Rescheduling increments the revision on the same local event. A failed export leaves that revision pending for another attempt, independently of the accepted tracker change. [Google provider adapters](../server/google_providers.py)
 
 ## Discover and demo data
 
-When Google sign-in is configured, an in-process worker checks when the SimplifyJobs new-grad and Pitt CSC internship feeds were last refreshed. It imports both snapshots into PostgreSQL if 24 hours have elapsed. An advisory lock coordinates workers. The catalog and last successful refresh time commit together. The server ranks active listings by the account’s saved preferences, then the client applies search, filters, and pagination. Demo accounts use the same ranking with a separate seeded catalog, an illustrative refresh timestamp, and a fixed November 2026 calendar. [Listing import and ranking](../server/discovery.py) · [Demo profile and fixtures](../server/demo.py) · [Refresh command](../server/README.md#discover-feed)
+In automatic mode with Google sign-in configured, an in-process worker checks when the SimplifyJobs new-grad and Pitt CSC internship feeds were last refreshed. It imports both snapshots into PostgreSQL if 24 hours have elapsed. An advisory lock coordinates refreshes. The catalog and last successful refresh time commit together. The server ranks active listings by the account’s saved preferences, then the client applies search, filters, and pagination. Demo accounts use the same ranking with a separate seeded catalog, an illustrative refresh timestamp, and a fixed November 2026 calendar. [Listing import and ranking](../server/discovery.py) · [Demo profile and fixtures](../server/demo.py) · [Refresh command](../server/README.md#discover-feed)
+
+## Manual sync
+
+With `SYNC_MODE=manual`, the client opens Discover with a refresh request and
+checks integration status once when entering Updates or Calendar. It reloads
+data after a user action. The server runs Gmail and Calendar work for the
+session's account through the same cursor, transaction, and retry logic as the
+automatic worker. A per-account advisory lock serializes sync attempts. Gmail's
+last successful batch time is stored on `google_integrations`. Calendar export
+after confirmation runs after the workspace transaction commits.
+[Manual mode setup](../server/README.md#manual-sync-mode)
 
 ## Verify a change
 

@@ -14,9 +14,10 @@ from fastapi.testclient import TestClient
 
 from server.auth import SESSION, token_hash
 from server.db import connect, migrate
+from server.discovery import refresh_listings
 from server.email_updates import decide_suggestion
 from server.google_providers import CALENDAR, SCOPES, gmail_message, token_cipher
-from server.google_sync import sync_integrations
+from server.google_sync import sync_account, sync_integrations
 from server.main import create_app
 from server.models import Decision
 from server.recruiting_email_harness import INBOX, fixture_model
@@ -245,6 +246,112 @@ class GoogleIntegrationTests(DatabaseAPITest):
         self.assertEqual(self.providers.cursors, ["100"])
         self.assertEqual(len(self.workspace()["updates"]), 7)
         self.assertEqual(self.providers.models.count(CASES["application-receipt"]["message"]["subject"]), 1)
+
+    def test_manual_inbox_sync_is_account_scoped_and_resumes_failed_batches(self):
+        self.settings = replace(self.settings, sync_mode="manual")
+        self.app.state.settings = self.settings
+        other_account = uuid4()
+        with connect(self.settings) as db:
+            db.execute(
+                "INSERT INTO accounts (id, provider, subject, name) VALUES (%s, 'google', 'other', 'Other Pilot')",
+                (other_account,),
+            )
+            db.execute(
+                "INSERT INTO google_integrations (account_id, gmail_refresh) VALUES (%s, %s)",
+                (other_account, token_cipher(self.settings).encrypt(b"gmail-test")),
+            )
+        self.providers.history_replay = False
+        self.providers.fail_model_subject = CASES["interview-invitation"]["message"]["subject"]
+        sync_url = "/api/integrations/gmail/sync"
+        transport = httpx.MockTransport(self.providers)
+        with patch("server.main.sync_integrations") as scheduled, patch(
+            "server.google_connections.sync_account", side_effect=lambda *args, **kwargs:
+            sync_account(*args, **kwargs, transport=transport),
+        ):
+            with TestClient(self.app, base_url=self.settings.origin, cookies=self.client.cookies) as client:
+                self.assertEqual(self.workspace(client)["syncMode"], "manual")
+                self.assertEqual(self.workspace(client)["updates"], [])
+                scheduled.assert_not_called()
+                self.background_listing_refresh.assert_not_called()
+                self.assertEqual(client.post(sync_url).status_code, 204)
+                failed = client.get("/api/integrations").json()
+                self.assertTrue(failed["gmailError"])
+                self.assertIsNone(failed["gmailLastSyncedAt"])
+                self.assertGreater(failed["gmailPending"], 0)
+                self.assertEqual(client.post(sync_url).status_code, 204)
+                completed = client.get("/api/integrations").json()
+                self.assertIsNotNone(completed["gmailLastSyncedAt"])
+                self.assertIsNone(completed["gmailError"])
+                self.assertEqual(completed["gmailPending"], 0)
+                imported = self.workspace(client)["updates"]
+                self.assertEqual(len(imported), 7)
+                self.assertEqual(client.post(sync_url).status_code, 204)
+                self.assertEqual(self.workspace(client)["updates"], imported)
+        with connect(self.settings) as db:
+            other = db.execute(
+                "SELECT gmail_cursor, gmail_last_synced_at FROM google_integrations WHERE account_id = %s",
+                (other_account,),
+            ).fetchone()
+        self.assertEqual(other, {"gmail_cursor": None, "gmail_last_synced_at": None})
+
+    def test_manual_calendar_export_attempts_after_confirm_and_retries_calendar_only(self):
+        self.settings = replace(self.settings, sync_mode="manual")
+        self.app.state.settings = self.settings
+        self.sync()
+        self.providers.fail_after_insert = True
+        transport = httpx.MockTransport(self.providers)
+
+        def with_provider_fixtures(*args, **kwargs):
+            return sync_account(*args, **kwargs, transport=transport)
+
+        with patch("server.main.sync_account", side_effect=with_provider_fixtures), patch(
+            "server.google_connections.sync_account", side_effect=with_provider_fixtures,
+        ):
+            imported_cursors = self.providers.cursors.copy()
+            self.approve("interview-invitation")
+            status = self.client.get("/api/integrations").json()
+            self.assertEqual(status["calendarPending"], 1)
+            self.assertIn("Retry sync", status["calendarError"])
+            self.assertEqual(len(self.workspace()["events"]), 1)
+            self.assertEqual(self.client.post("/api/integrations/retry").status_code, 204)
+            status = self.client.get("/api/integrations").json()
+            self.assertEqual(status["calendarPending"], 0)
+            self.assertIsNone(status["calendarError"])
+            self.assertEqual(len(self.providers.events), 1)
+            self.assertEqual(self.providers.cursors, imported_cursors)
+
+    def test_manual_discover_refresh_obeys_the_cache_and_keeps_previous_listings_on_failure(self):
+        self.app.state.settings = replace(self.settings, sync_mode="manual")
+        self.enterContext(patch("server.main.refresh_listings", new=refresh_listings))
+        refresh_url = "/api/listings/refresh"
+        listing = {
+            "id": "simplify:new-grad:1", "company": "Example", "role": "Software Engineer",
+            "location": "Chicago", "workArrangement": "Hybrid", "type": "New Grad",
+            "applyUrl": "https://example.org/jobs/1",
+        }
+        with patch("server.discovery.fetch_listings", return_value=[listing]) as fetch:
+            self.assertEqual(self.client.post(refresh_url).status_code, 204)
+            self.assertEqual(self.client.post(refresh_url).status_code, 204)
+            fetch.assert_called_once_with()
+        with connect(self.settings) as db:
+            db.execute("UPDATE listing_refreshes SET refreshed_at = now() - interval '25 hours'")
+        before = self.workspace()
+        self.assertEqual([row["id"] for row in before["jobs"]], [listing["id"]])
+        with patch("server.discovery.fetch_listings", side_effect=ValueError("Invalid snapshot")):
+            self.assertEqual(self.client.post(refresh_url).status_code, 503)
+        self.assertEqual(self.workspace(), before)
+
+    def test_manual_sync_requires_a_signed_in_google_account_and_gmail_connection(self):
+        self.app.state.settings = replace(self.settings, sync_mode="manual")
+        sync_url = "/api/integrations/gmail/sync"
+        with TestClient(self.app, base_url=self.settings.origin) as guest:
+            for path in (sync_url, "/api/integrations/retry", "/api/listings/refresh"):
+                self.assertEqual(guest.post(path).status_code, 401)
+            self.assertEqual(guest.post("/api/auth/demo").status_code, 200)
+            for path in (sync_url, "/api/integrations/retry", "/api/listings/refresh"):
+                self.assertEqual(guest.post(path).status_code, 403)
+        self.assertEqual(self.client.delete("/api/integrations/gmail").status_code, 204)
+        self.assertEqual(self.client.post(sync_url).status_code, 409)
 
     def test_linkedin_job_alerts_are_skipped_without_discarding_direct_recruiting_mail(self):
         interview = CASES["interview-invitation"]["message"]

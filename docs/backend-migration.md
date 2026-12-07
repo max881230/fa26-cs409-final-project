@@ -11,6 +11,9 @@ seeded workspaces. Both continue to use server sessions. Gmail and Google
 Calendar remain separate, optional connections. A username/password flow is
 outside the scope of this migration.
 
+Port the [manual sync additions](#manual-sync-additions) alongside this baseline
+when using the request-driven deployment mode.
+
 ## Establish the Python baseline
 
 1. Run the [current local setup](../server/README.md#run-locally). Apply the SQL
@@ -65,9 +68,29 @@ deadline stays a `YYYY-MM-DD` string. A timed event carries `startsAt` and
 daylight-saving transitions, invalid dates, and ambiguous times in parity
 checks.
 
+## Manual sync additions
+
+The server accepts `SYNC_MODE=automatic` (default) or `manual`. In manual mode
+the server skips scheduled work and the client skips polling. Preserve these
+additions when porting to Node.
+
+| API | Contract |
+| --- | --- |
+| `GET /api/workspace` | Adds `syncMode` so the client can choose how to refresh. |
+| `GET /api/integrations` | Adds `gmailLastSyncedAt`, a nullable timestamp, and `gmailPending`, the queued message count. |
+| `POST /api/integrations/gmail/sync` | Runs one request-driven batch for the authenticated Google account with Gmail connected. Returns `204` on completion of the attempt and `409` if another sync holds the account lock or Gmail needs to be connected. Provider errors are reported in integration status. |
+| `POST /api/integrations/retry` | In manual mode, attempts only the caller's Calendar export queue and returns `204`, or `409` when a sync holds the account lock. Automatic mode still wakes the worker. |
+| `POST /api/listings/refresh` | Checks the shared catalog's 24-hour window for a signed-in Google account. Returns `204` on refresh or reuse and `503` on a fetch failure while retaining the previous snapshot. |
+
+Apply [migration 005](../server/migrations/005_gmail_sync_timestamp.sql).
+Reuse the cursor, account lock, and durable queue for request-triggered work.
+Attempt Calendar export only after the review transaction commits. Use the
+[manual integration tests](../tests/test_google_integrations.py) to verify
+account scoping, inbox replay, retry, and refresh behavior.
+
 ## Data and concurrency
 
-- Keep the four SQL migrations and the existing `schema_migrations` history.
+- Keep the existing SQL migrations and the `schema_migrations` history.
   Apply changes with a new migration when needed. Preserve IDs, account
   ownership, unique keys, JSON shapes, and foreign keys.
 - Resolve the account from the server session on each protected request.

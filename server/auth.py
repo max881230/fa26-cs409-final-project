@@ -85,6 +85,15 @@ def require_user(request: Request, db: DB):
 User = Annotated[dict, Depends(require_user)]
 
 
+def authenticate_before_sync(request: Request):
+    # Release the session's account row lock before sync opens its own connection.
+    with connect(request.app.state.settings) as db:
+        return require_user(request, db)
+
+
+SyncUser = Annotated[dict, Depends(authenticate_before_sync)]
+
+
 def public_user(user):
     if user is None:
         return None

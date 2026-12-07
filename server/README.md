@@ -140,6 +140,31 @@ one and misses more than one, and No match meets none. If the user leaves every
 preference blank, Discover omits the labels. The demo uses the same ranking
 with a separate synthetic catalog and a fixed sample refresh time.
 
+## Manual sync mode
+
+Set `SYNC_MODE=manual` in the server environment and apply the database
+migrations before starting the app. The default is `automatic`. Manual mode
+uses requests to trigger work and disables the scheduled workers and browser
+polling. Use a direct PostgreSQL connection for `DATABASE_URL` when deploying
+the sync worker. It holds a session-level advisory lock across database
+transactions and provider requests.
+
+- **Sync inbox** imports and processes a batch for the signed-in Google account
+  using its saved Gmail cursor. Updates shows the last successful batch time and
+  the number of messages still queued. Run another sync when messages remain or
+  after a temporary failure.
+- Confirming a suggestion with a calendar event saves the workspace first and
+  attempts export after the transaction commits. Calendar shows pending events
+  and offers **Retry sync** if export is incomplete. A Gmail sync also attempts
+  Calendar export for work queued during auto-confirm.
+- Opening Discover checks whether the shared catalog needs a refresh. A snapshot
+  less than 24 hours old is reused. A failed fetch preserves the last good catalog.
+- Open demo uses the same seeded data in either mode. Google and model
+  credentials are needed for live pilot validation.
+
+See the [migration handoff](../docs/backend-migration.md#manual-sync-additions)
+for the request and response changes to carry into JavaScript.
+
 ## Checks
 
 Run these commands from the repository root with the virtual environment

@@ -6,8 +6,10 @@ from authlib.integrations.base_client import OAuthError
 from httpx import HTTPError
 from joserfc.errors import JoseError
 
-from .auth import DB, User
+from .auth import DB, SyncUser, User
+from .db import connect
 from .google_providers import SCOPES, token_cipher
+from .google_sync import sync_account
 from .models import Payload
 
 
@@ -50,6 +52,10 @@ def status(request: Request, db: DB, user: User):
         "SELECT count(*) AS total FROM calendar_sync WHERE account_id = %s AND synced_revision < revision",
         (account_id,),
     ).fetchone()["total"]
+    inbox_pending = db.execute(
+        "SELECT count(*) AS total FROM gmail_messages WHERE account_id = %s AND NOT processed",
+        (account_id,),
+    ).fetchone()["total"]
     settings = request.app.state.settings
     return {
         "googleEnabled": settings.google_enabled, "modelEnabled": bool(settings.recruiting_api_key),
@@ -57,6 +63,7 @@ def status(request: Request, db: DB, user: User):
         "gmailConnected": bool(row.get("gmail_refresh")), "calendarConnected": bool(row.get("calendar_refresh")),
         "autoConfirm": row.get("auto_confirm", False), "calendarPending": queued,
         "gmailError": row.get("gmail_error"), "calendarError": row.get("calendar_error"),
+        "gmailLastSyncedAt": row.get("gmail_last_synced_at"), "gmailPending": inbox_pending,
     }
 
 
@@ -83,10 +90,33 @@ def disconnect(service: str, db: DB, user: User):
     return Response(status_code=204)
 
 
+@router.post("/integrations/gmail/sync", status_code=204)
+def sync_inbox(request: Request, user: SyncUser):
+    account_id = google_user(user)
+    settings = request.app.state.settings
+    if not settings.google_enabled or not settings.recruiting_api_key:
+        raise HTTPException(503, "Recruiting email extraction is unavailable.")
+    with connect(settings) as db:
+        connected = db.execute(
+            "SELECT 1 FROM google_integrations WHERE account_id = %s AND gmail_refresh IS NOT NULL",
+            (account_id,),
+        ).fetchone()
+    if not connected:
+        raise HTTPException(409, "Connect Gmail before syncing your inbox.")
+    # Auto-confirmed mail can enqueue Calendar events during the same request.
+    if not sync_account(settings, account_id):
+        raise HTTPException(409, "A sync is already running. Try again when it finishes.")
+    return Response(status_code=204)
+
+
 @router.post("/integrations/retry", status_code=204)
-def retry(request: Request, user: User):
-    google_user(user)
-    wake_sync(request)
+def retry(request: Request, user: SyncUser):
+    account_id = google_user(user)
+    settings = request.app.state.settings
+    if settings.sync_mode == "automatic":
+        wake_sync(request)
+    elif not sync_account(settings, account_id, services=("calendar",)):
+        raise HTTPException(409, "A sync is already running. Try again when it finishes.")
     return Response(status_code=204)
 
 
