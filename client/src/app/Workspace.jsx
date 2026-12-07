@@ -118,6 +118,11 @@ export default function Workspace() {
 
   const changeStage = (id, stage) => mutate('/applications/' + encodeURIComponent(id), 'PATCH', { stage }, 'Application stage saved.');
   const saveNotes = (id, notes) => mutate('/applications/' + encodeURIComponent(id), 'PATCH', { notes }, 'Preparation notes saved.');
+  const removeApplication = async id => {
+    if (await mutate('/applications/' + encodeURIComponent(id), 'DELETE', undefined, 'Application removed.')) {
+      setSelected(current => current === id ? null : current);
+    }
+  };
   const track = (job, stage) => mutate('/tracker/listings/' + encodeURIComponent(job.id), 'PUT', { stage }, job.company + ' saved to Applications.');
   const skip = (job, skipped) => mutate('/skips/' + encodeURIComponent(job.id), 'PUT', { skipped }, job.company + (skipped ? ' moved to Skipped.' : ' restored.'));
   const decide = (id, decision) => mutate('/email-updates/' + encodeURIComponent(id) + '/decision', 'POST', decision,
@@ -158,9 +163,11 @@ export default function Workspace() {
         <div hidden={view !== 'discover'}><Discover apps={state.apps} jobs={state.jobs} preferences={state.preferences} demo={user.demo} skippedJobIds={state.skippedJobIds}
           onSavePreferences={preferences => mutate('/preferences', 'PUT', preferences, 'Discover preferences saved.')}
           onSkip={skip} onSave={job => track(job, 'Saved')} onApply={(_event, job) => setPendingApply(job)} /></div>
-        <div hidden={view !== 'applications'}><Applications state={state} selected={view === 'applications' ? selected : null} onSelect={setSelected} onView={navigate} onStage={changeStage} onNotes={saveNotes} /></div>
+        <div hidden={view !== 'applications'}><Applications state={state} selected={view === 'applications' ? selected : null}
+          onSelect={setSelected} onView={navigate} onStage={changeStage} onNotes={saveNotes} onRemove={removeApplication} /></div>
         {!user.demo && ['updates', 'calendar'].includes(view) && <GoogleConnection key={view} service={view === 'updates' ? 'gmail' : 'calendar'} />}
-        {view === 'calendar' && <Calendar state={state} selected={selected} onSelect={setSelected} onStage={changeStage} onNotes={saveNotes} />}
+        {view === 'calendar' && <Calendar state={state} selected={selected} onSelect={setSelected}
+          onStage={changeStage} onNotes={saveNotes} onRemove={removeApplication} />}
         {view === 'updates' && <Updates state={state} demo={user.demo} onDecision={decide} onView={navigate} onDetails={openDetails} />}
       </>}
     </main>

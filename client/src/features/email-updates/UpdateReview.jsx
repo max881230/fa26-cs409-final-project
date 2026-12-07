@@ -11,7 +11,7 @@ export default function UpdateReview({ update, apps, events, onDecision, onView,
   const schedule = proposal?.when;
   const originalDate = schedule?.date || schedule?.startsAt?.slice(0, 16) || '';
   const originalZone = schedule?.timeZone || 'America/Chicago';
-  const [choice, setChoice] = useState(update.appId || (update.newApplication ? 'new' : ''));
+  const [selection, setChoice] = useState(matched?.id || (update.newApplication ? 'new' : ''));
   const [companyName, setCompanyName] = useState(update.newApplication?.company || '');
   const [jobTitle, setJobTitle] = useState(update.newApplication?.role || '');
   const [stage, setStage] = useState(update.suggestedStage || matched?.stage || '');
@@ -28,6 +28,7 @@ export default function UpdateReview({ update, apps, events, onDecision, onView,
     api('/email-updates/' + encodeURIComponent(update.id) + '/source')
       .then(setSource).catch(failure => setSourceError(failure.message));
   };
+  const choice = selection === 'manual' || selection === 'new' || apps.some(app => app.id === selection) ? selection : '';
   const replacementOptions = events.filter(event => event.app === choice && event.kind === proposal?.kind);
   const originalEvent = events.find(event => event.id === proposal?.replacesEventId);
   const eligible = new Set(update.candidateAppIds || []);

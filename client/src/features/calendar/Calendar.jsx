@@ -5,7 +5,7 @@ import EventLink from '../../components/ui/EventLink.jsx';
 
 const monthLabel = new Intl.DateTimeFormat('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' });
 
-export default function Calendar({ state, selected, onSelect, onStage, onNotes }) {
+export default function Calendar({ state, selected, onSelect, onStage, onNotes, onRemove }) {
   const [month, setMonth] = useState(() => new Date(state.today.slice(0, 7) + '-01T00:00:00Z'));
   const year = month.getUTCFullYear();
   const index = month.getUTCMonth();
@@ -39,6 +39,7 @@ export default function Calendar({ state, selected, onSelect, onStage, onNotes }
         <button className="jh-btn jh-btn-quiet" onClick={() => onSelect(event.app)} aria-label={'Open ' + appFor(event.app)?.company + ' ' + event.title}>View</button>
       </article>)}</div>
     </div></section>
-    {app && <Details key={app.id + ':' + app.stage} app={app} events={state.events} today={state.today} onClose={() => onSelect(null)} onStage={onStage} onNotes={onNotes} />}
+    {app && <Details key={app.id + ':' + app.stage} app={app} events={state.events} today={state.today}
+      onClose={() => onSelect(null)} onStage={onStage} onNotes={onNotes} onRemove={onRemove} />}
   </div>;
 }
