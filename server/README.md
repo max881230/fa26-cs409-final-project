@@ -1,5 +1,8 @@
 # Set up Job Application Helper
 
+These commands run the current FastAPI backend. Use them to establish the
+baseline before starting the [JavaScript backend migration](../docs/backend-migration.md).
+
 ## Run locally
 
 Run commands from the repository root. You need Python 3.11+, Node.js 22.12+, npm, and PostgreSQL. The example uses Docker to run PostgreSQL 17 on loopback. If you already have a database, set `DATABASE_URL` in the root `.env` and skip the Docker command. The demo uses the defaults in [.env.example](../.env.example) and requires no provider keys.
@@ -57,13 +60,19 @@ OAuth client. Add these authorized redirect paths to the configured
 - `/api/auth/google/connect/gmail/callback`
 - `/api/auth/google/connect/calendar/callback`
 
-When using a testing consent screen, add the Google account as a test user.
-Sign in, then use **Connect Gmail** in Updates or **Connect Google Calendar**
-in Calendar. Each connection validates that the selected Google account
-matches the workspace. The inbox uses read-only Gmail access. Calendar uses
-the owned-events scope and writes only app-managed events to the primary
-calendar. The server encrypts refresh tokens with the configured
-`OAUTH_SESSION_SECRET`. Reconnect after changing that secret.
+For an External app in Testing, add accounts that will connect Gmail or
+Calendar under Google Auth Platform → Audience → Test users. The basic
+`openid email profile` sign-in request is eligible for Google's test-user
+exception. Gmail and Calendar are separate authorizations, and their test-mode
+refresh tokens can expire after seven days.
+[Google audience rules](https://support.google.com/cloud/answer/15549945)
+
+After signing in, use **Connect Gmail** in Updates or **Connect Google Calendar**
+in Calendar. Each connection must use the same Google identity as the app
+session. Gmail requests `gmail.readonly`, and Calendar requests
+`calendar.events.owned` to export app-managed events to the primary calendar.
+The server encrypts refresh tokens using a key derived from
+`OAUTH_SESSION_SECRET`. Reconnect after changing the secret.
 [Google OAuth web-server documentation](https://developers.google.com/identity/protocols/oauth2/web-server)
 
 Choose the model provider in the root `.env`. For OpenAI, set
@@ -133,6 +142,9 @@ with a separate synthetic catalog and a fixed sample refresh time.
 
 ## Checks
 
+Run these commands from the repository root with the virtual environment
+active. Use a local test database for `TEST_DATABASE_URL`.
+
 ```sh
 node --test tests/email-update-contract.test.js
 npm test
@@ -141,11 +153,16 @@ TEST_DATABASE_URL=postgresql://cs409:local-demo@127.0.0.1:55409/cs409 \
   python -m unittest discover -s tests -p 'test_*.py' -v
 ```
 
-Database checks create temporary schemas and run the
-[shared email cases](../tests/fixtures/email-update-cases.json) through the
-[API contract](../shared/email-update-contract.md). They also exercise review
-corrections, concurrent receipt confirmation, signed-in workspace isolation,
-listing refresh, and demo login. Google authorization parameters are checked
-with local test metadata, and the callback tests use synthetic identity claims.
-The integration suite also exercises Gmail replay and Calendar retry with real
-PostgreSQL transactions and simulated provider responses.
+Without `TEST_DATABASE_URL`, the database integration tests are skipped.
+With it set, the suite creates and drops an isolated schema per database test.
+The suite runs the [shared email cases](../tests/fixtures/email-update-cases.json)
+through the [API contract](../shared/email-update-contract.md) and covers review
+corrections, concurrent receipt confirmation, account isolation, listing refresh,
+and demo login. Google authorization tests use local metadata and synthetic
+identity claims. Gmail replay and Calendar retry use real PostgreSQL
+transactions and simulated provider responses.
+
+For a live check, use a test Google account and a synthetic recruiting email.
+Confirm its suggestion, verify the application and event in the workspace, and
+compare the exported time and link in Google Calendar. Account setup and the
+live check are separate from the credential-free demo and automated tests.

@@ -2,15 +2,32 @@
 
 The React client reads and writes an account’s workspace through FastAPI. PostgreSQL holds the tracker and the work waiting on external providers. One server process can serve the built client, handle API requests, and run the integration worker. The demo exercises the same workspace API using a separate catalog and synthetic inbox.
 
+The [backend migration handoff](backend-migration.md) uses this implementation
+as the baseline for the JavaScript port. It lists the routes to preserve and
+the acceptance checks for switching backends.
+
 ## Follow a request
 
 | Entry point | Responsibility |
 | --- | --- |
-| [Client workspace](../client/src/app/Workspace.jsx) | Loads `GET /api/workspace` after sign-in and reloads it after a successful mutation. For Google users, Updates and Calendar also refresh every 15 seconds. |
+| [Client workspace](../client/src/app/Workspace.jsx) | Loads `GET /api/workspace` after sign-in and reloads it after a successful mutation. For Google users, Updates and Calendar poll every 15 seconds while open, and Discover polls every minute while open. |
 | [Session handling](../server/auth.py) | Resolves an opaque HTTP-only session cookie to an account using a stored token hash. Google accounts use the validated Google subject. A separate browser cookie lets a returning demo visitor reopen their own seeded account. |
 | [FastAPI routes](../server/main.py) | Validate inputs, resolve the account from the session, and issue tracker, preference, skip, and review operations. With the local server running, inspect request and response schemas in [FastAPI’s interactive API docs](http://127.0.0.1:8000/docs). |
 | [Workspace operations](../server/workspace.py) | Read account-scoped applications and events, save a snapshot of a tracked listing, and assemble the ranked feed and inbox. Saving a tracked listing again preserves its progress. |
 | [Google connections](../server/google_connections.py) | Handle separate Gmail and Calendar consents, match the Google identity to the workspace, and expose connection state and retry controls. Refresh tokens are encrypted on the server. |
+
+## Sign-in and workspace access
+
+**Sign in with Google** uses OpenID Connect to identify the user. **Open demo**
+creates or reopens a seeded workspace tied to that browser's demo cookie.
+Both routes issue the same kind of server-side session. The client reads
+`GET /api/session`, and protected routes look up the session and scope data
+access to its account. Sign-out removes the server session.
+
+The Google sign-in consent requests identity scopes only. Connecting Gmail or
+Calendar requires a separate grant from the same Google account. The demo uses
+sample data and serves no live integration controls. See the
+[Google setup guide](../server/README.md#google-sign-in).
 
 ## Where data lives
 
