@@ -58,6 +58,10 @@
 #cs409-job-ui .jh-detail-top {display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:18px;}
 #cs409-job-ui .jh-close {border:1px solid var(--jh-line);border-radius:8px;width:30px;height:30px;font-size:19px;}
 #cs409-job-ui .jh-detail-role {margin:4px 0 14px;color:var(--jh-muted);font-size:13px;}
+#cs409-job-ui .jh-detail-posting {display:grid;justify-items:start;gap:8px;margin-bottom:16px;font-size:13px;}
+#cs409-job-ui .jh-detail-posting dl {display:grid;grid-template-columns:max-content minmax(0,1fr);gap:4px 12px;margin:0;}
+#cs409-job-ui .jh-detail-posting dt {color:var(--jh-muted);}
+#cs409-job-ui .jh-detail-posting dd {margin:0;overflow-wrap:anywhere;}
 #cs409-job-ui .jh-field {display:grid;gap:5px;min-width:0;font-size:12px;}
 #cs409-job-ui .jh-field input,#cs409-job-ui .jh-field select,#cs409-job-ui .jh-field textarea {border:1px solid var(--jh-line);border-radius:9px;background:var(--jh-panel);padding:8px;width:100%;min-width:0;font-size:14px;}
 #cs409-job-ui .jh-field textarea {resize:vertical;min-height:92px;line-height:1.5;}

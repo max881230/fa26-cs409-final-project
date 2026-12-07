@@ -22,7 +22,7 @@ export default function Updates({ state, demo, onDecision, onView, onDetails }) 
     <section ref={inboxRef} className="jh-inbox" aria-labelledby="inbox-title">
       <div className="jh-inbox-heading"><h2 id="inbox-title">Inbox</h2></div>
       <div className="jh-inbox-filters" aria-label="Filter notifications"><button aria-pressed={!onlyPending} onClick={() => setOnlyPending(false)}>All updates <span>{state.updates.length}</span></button><button aria-pressed={onlyPending} onClick={() => setOnlyPending(true)}>Needs review <span>{pending.length}</span></button></div>
-      <div className="jh-notification-list">{visible.map(update => {
+      <div className="jh-notification-list" role="region" aria-label="Inbox messages" tabIndex={0}>{visible.map(update => {
         const app = state.apps.find(item => item.id === update.appId);
         return <button key={update.id} className={'jh-notification' + (selected?.id === update.id ? ' is-selected' : '')} aria-current={selected?.id === update.id ? 'true' : undefined} aria-controls="update-review-panel" onClick={() => select(update.id)}>
           <span className="jh-notification-heading"><strong>{app?.company || update.newApplication?.company || 'Application to select'}</strong><span className={'jh-notification-status is-' + update.status}>{update.status === 'pending' ? 'Needs review' : update.status === 'accepted' ? 'Confirmed' : 'Ignored'}</span></span>

@@ -7,6 +7,8 @@
 #cs409-job-ui .jh-inbox-filters button {border:1px solid var(--jh-line);border-radius:8px;padding:6px 9px;font-size:11px;}
 #cs409-job-ui .jh-inbox-filters button span {opacity:.75;margin-left:3px;}
 #cs409-job-ui .jh-inbox-filters button[aria-pressed="true"] {background:var(--jh-ink);color:var(--jh-panel);border-color:var(--jh-ink);}
+#cs409-job-ui .jh-notification-list {max-height:min(60dvh,560px);overflow-y:auto;scrollbar-gutter:stable;}
+#cs409-job-ui .jh-notification-list:focus-visible {outline-offset:-4px;}
 #cs409-job-ui .jh-notification {display:flex;flex-direction:column;gap:7px;width:100%;padding:18px;text-align:left;border-bottom:1px solid var(--jh-line);border-left:3px solid transparent;background:var(--jh-panel);cursor:pointer;}
 #cs409-job-ui .jh-notification:last-child {border-bottom:0;}
 #cs409-job-ui .jh-notification.is-selected {border-left-color:var(--jh-ink);background:var(--jh-selected-bg,color-mix(in srgb,var(--jh-mint) 25%,var(--jh-panel)));}
@@ -26,6 +28,7 @@
 @media(max-width:1000px) {#cs409-job-ui .jh-updates-layout .jh-review-fields {grid-template-columns:minmax(0,1fr);}}
 @media(max-width:850px) {
   #cs409-job-ui .jh-updates-layout {grid-template-columns:minmax(0,1fr);gap:24px;}
+  #cs409-job-ui .jh-notification-list {max-height:min(40dvh,360px);}
   #cs409-job-ui .jh-back-to-inbox {display:inline-block;margin-bottom:14px;}
   #cs409-job-ui #update-review-panel {scroll-margin-top:16px;}
 }
