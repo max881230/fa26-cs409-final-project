@@ -42,12 +42,12 @@ def record_suggestion(db, account_id, record):
     return {"id": update_id, "status": "pending"}
 
 
-def create_from_receipt(db, account_id, update_id, proposal, stage):
+def create_application_from_update(db, account_id, update_id, application, stage):
     existing = db.execute(
         """SELECT id FROM applications WHERE account_id = %s
            AND lower(btrim(company)) = lower(btrim(%s)) AND lower(btrim(role)) = lower(btrim(%s))
            ORDER BY created_at, id""",
-        (account_id, proposal["company"], proposal["role"]),
+        (account_id, application["company"], application["role"]),
     ).fetchall()
     if existing:
         raise HTTPException(409, {
@@ -55,7 +55,7 @@ def create_from_receipt(db, account_id, update_id, proposal, stage):
             "applicationIds": [app["id"] for app in existing],
         })
     app_id = f"app:{update_id}"
-    add_application(db, account_id, app_id, proposal["company"], proposal["role"], stage)
+    add_application(db, account_id, app_id, application["company"], application["role"], stage)
     return app_id
 
 
@@ -110,16 +110,22 @@ def decide_suggestion(db, account_id, update_id, decision):
     app_id = proposal["appId"]
     event = None
     if decision.status == "accepted":
+        new_application = decision.manual_application.wire() if decision.manual_application else None
         if decision.create_application:
-            if not proposal.get("newApplication"):
+            new_application = proposal.get("newApplication")
+            if not new_application:
                 raise HTTPException(422, "This suggestion has no proposed application.")
-            app_id = create_from_receipt(db, account_id, update_id, proposal["newApplication"], decision.stage)
+        proposed_event = proposal["event"]
+        if new_application:
+            if proposed_event and proposed_event["action"] == "replace":
+                raise HTTPException(422, "Select an existing application and original event for a reschedule.")
+            app_id = create_application_from_update(db, account_id, update_id, new_application, decision.stage)
         else:
             app_id = decision.app_id or app_id
             if app_id is None:
                 raise HTTPException(422, "Select the matched application.")
             get_application(db, account_id, app_id)
-        event = apply_event(db, account_id, app_id, update_id, proposal["event"], decision)
+        event = apply_event(db, account_id, app_id, update_id, proposed_event, decision)
         change_stage(
             db, account_id, app_id, decision.stage,
             activity(f"{proposal['title']} · Stage confirmed: {decision.stage}", "Email update confirmed"),

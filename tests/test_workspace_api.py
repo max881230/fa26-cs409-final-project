@@ -141,6 +141,50 @@ class WorkspaceAPITests(DatabaseAPITest):
         self.assertEqual(corrected["event"], {**figma, "when": SCHEDULE})
         self.assertIn({"app": "demo:notion", **event}, self.workspace()["events"])
 
+    def test_unmatched_interview_can_create_an_application_on_confirmation(self):
+        self.open_demo()
+        update = self.record("external-interview", None, event={
+            "title": "Technical interview", "kind": "Interview", "action": "create",
+            "replacesEventId": None, "when": None, "url": "https://example.com/interview",
+        })
+        application = {"company": "Quarry Systems", "role": "Backend Engineer"}
+        request = {"status": "accepted", "stage": "Interviewing", "manualApplication": application}
+        before = self.workspace()
+        self.assertEqual(self.decision(update, **request, appId="demo:figma").status_code, 422)
+        self.assertEqual(self.decision(update, **request).status_code, 422)
+        self.assertEqual(self.workspace(), before)
+
+        response = self.decision(update, **request, when=SCHEDULE)
+        self.assertEqual(response.status_code, 200, response.text)
+        result = response.json()
+        app_id = result["appId"]
+        self.assertEqual(app_id, f"app:{update}")
+        self.assertEqual(result["event"]["when"], SCHEDULE)
+        self.assertEqual(result["event"]["url"], "https://example.com/interview")
+        after = self.workspace()
+        created = next(app for app in after["apps"] if app["id"] == app_id)
+        self.assertEqual({key: created[key] for key in application}, application)
+        self.assertEqual(created["stage"], "Interviewing")
+        self.assertEqual(len(created["history"]), 1)
+        self.assertIn({"app": app_id, **result["event"]}, after["events"])
+        self.assertEqual(self.decision(update, **request, when=SCHEDULE).json(), result)
+        self.assertEqual(self.workspace(), after)
+
+    def test_manual_application_conflict_can_be_resolved_with_existing_application(self):
+        self.open_demo()
+        update = self.record("another-figma-update", None)
+        before = self.workspace()
+        response = self.decision(
+            update, status="accepted", stage="Interviewing",
+            manualApplication={"company": " figma ", "role": "Software Engineer, New Grad"},
+        )
+        self.assertEqual(response.status_code, 409, response.text)
+        self.assertEqual(response.json()["detail"]["applicationIds"], ["demo:figma"])
+        self.assertEqual(self.workspace(), before)
+        response = self.decision(update, status="accepted", stage="Interviewing", appId="demo:figma")
+        self.assertEqual(response.json()["appId"], "demo:figma")
+        self.assertEqual(len(self.workspace()["apps"]), len(before["apps"]))
+
     def test_concurrent_receipts_create_one_application(self):
         self.open_demo()
         proposal = {"company": "Quarry Systems", "role": "Backend Engineer, New Grad"}

@@ -166,6 +166,7 @@ class Decision(Payload):
     stage: Stage | None = None
     app_id: Id | None = None
     create_application: Literal[True] | None = None
+    manual_application: NewApplication | None = None
     replaces_event_id: Id | None = None
     when: When | None = None
 
@@ -175,6 +176,6 @@ class Decision(Payload):
             raise ValueError("An ignore decision takes only its status.")
         if self.status == "accepted" and not self.stage:
             raise ValueError("Choose a stage to confirm.")
-        if self.app_id and self.create_application:
+        if sum(map(bool, (self.app_id, self.create_application, self.manual_application))) > 1:
             raise ValueError("Select an application or confirm a new one.")
         return self

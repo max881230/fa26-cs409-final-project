@@ -12,6 +12,8 @@ export default function UpdateReview({ update, apps, events, onDecision, onView,
   const originalDate = schedule?.date || schedule?.startsAt?.slice(0, 16) || '';
   const originalZone = schedule?.timeZone || 'America/Chicago';
   const [choice, setChoice] = useState(update.appId || (update.newApplication ? 'new' : ''));
+  const [companyName, setCompanyName] = useState(update.newApplication?.company || '');
+  const [jobTitle, setJobTitle] = useState(update.newApplication?.role || '');
   const [stage, setStage] = useState(update.suggestedStage || matched?.stage || '');
   const [replaceId, setReplaceId] = useState(proposal?.replacesEventId || '');
   const [dateOnly, setDateOnly] = useState(Boolean(schedule?.date || (!schedule && proposal?.kind === 'Deadline')));
@@ -31,6 +33,7 @@ export default function UpdateReview({ update, apps, events, onDecision, onView,
   const eligible = new Set(update.candidateAppIds || []);
   const choices = [...apps.filter(app => eligible.has(app.id)), ...apps.filter(app => !eligible.has(app.id))];
   const company = matched?.company || update.newApplication?.company;
+  const addingApplication = choice === 'manual';
 
   const selectApplication = id => {
     setChoice(id);
@@ -42,7 +45,14 @@ export default function UpdateReview({ update, apps, events, onDecision, onView,
     event.preventDefault();
     setError('');
     const decision = { status: 'accepted', stage };
-    if (choice === 'new') decision.createApplication = true;
+    if (addingApplication) {
+      const manualApplication = { company: companyName.trim(), role: jobTitle.trim() };
+      if (!manualApplication.company || !manualApplication.role) {
+        setError('Enter the company and job title.');
+        return;
+      }
+      decision.manualApplication = manualApplication;
+    } else if (choice === 'new') decision.createApplication = true;
     else if (choice !== update.appId) decision.appId = choice;
     if (proposal?.action === 'replace' && replaceId !== proposal.replacesEventId) decision.replacesEventId = replaceId;
     if (proposal && (!schedule || date !== originalDate || (!dateOnly && zone.trim() !== originalZone))) {
@@ -76,11 +86,16 @@ export default function UpdateReview({ update, apps, events, onDecision, onView,
         <label className="jh-field">Application<select value={choice} required onChange={event => selectApplication(event.target.value)}>
           <option value="">Choose an application</option>
           {update.newApplication && <option value="new">Create {update.newApplication.company} · {update.newApplication.role}</option>}
+          {proposal?.action !== 'replace' && <option value="manual">Add new application</option>}
           {choices.map(app => <option key={app.id} value={app.id}>{app.company} · {app.role}</option>)}
         </select></label>
         <label className="jh-field">Confirm stage<select value={stage} required onChange={event => setStage(event.target.value)}>
           <option value="">Choose a stage</option>{STAGES.map(value => <option key={value}>{value}</option>)}
         </select></label>
+        {addingApplication && <>
+          <label className="jh-field">Company<input required maxLength={300} value={companyName} onChange={event => setCompanyName(event.target.value)} /></label>
+          <label className="jh-field">Job title<input required maxLength={300} value={jobTitle} onChange={event => setJobTitle(event.target.value)} /></label>
+        </>}
         {proposal?.action === 'replace' && <label className="jh-field">Original event<select required value={replaceId} onChange={event => setReplaceId(event.target.value)}>
           <option value="">Choose the original event</option>
           {replacementOptions.map(event => <option key={event.id} value={event.id}>{event.title} · {eventTime(event)}</option>)}

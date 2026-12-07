@@ -76,10 +76,11 @@ backend after changing `.env`.
 
 The adapter sends likely recruiting email text to the selected provider and
 validates the proposal before recording a pending suggestion. Review can correct
-the application, stage, schedule, and original event. Auto-confirm is
-opt-in for exact matches supported by the email and a valid stage and
-schedule. Unmatched receipts can propose creating an application and
-require review.
+the application, stage, schedule, and original event. A reviewer can enter
+a company and role to create an application while confirming a stage or new
+event. Auto-confirm is opt-in for exact matches supported by the email and
+a valid stage and schedule. Unmatched receipts can propose creating an
+application and require review.
 [OpenAI Structured Outputs](https://developers.openai.com/api/docs/guides/structured-outputs) · [NCSA Lumen API](https://lumen.ncsa.illinois.edu/help/api)
 
 The server scans up to 15 days of likely recruiting mail in the inbox at
