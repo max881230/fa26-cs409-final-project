@@ -53,6 +53,7 @@ export default function Workspace() {
   const [notice, setNotice] = useState('');
   const [error, setError] = useState(() => connection?.endsWith('-failed')
     ? 'Google did not grant access. Connect again and select the same Google account.' : '');
+  const syncMode = state ? (state.syncMode ?? 'automatic') : null;
   const saving = useRef(false);
   const revision = useRef(0);
 
@@ -65,24 +66,30 @@ export default function Workspace() {
   }, [user.id, user.demo]);
 
   useEffect(() => {
-    if (user.demo || !['discover', 'updates', 'calendar'].includes(view)) return;
+    if (user.demo || !syncMode || !['discover', 'updates', 'calendar'].includes(view)) return;
     const controller = new AbortController();
     const refresh = async () => {
       if (saving.current) return;
       const started = revision.current;
       try {
+        if (syncMode === 'manual' && view === 'discover') {
+          await api('/listings/refresh', 'POST', undefined, controller.signal);
+        }
         const workspace = await api('/workspace', 'GET', undefined, controller.signal);
         if (started === revision.current && !saving.current && !controller.signal.aborted) {
           setState(prepareWorkspace(workspace, false));
         }
-      } catch {
-        // A transient poll failure leaves the current workspace usable.
+      } catch (failure) {
+        if (syncMode === 'manual' && started === revision.current && !controller.signal.aborted) {
+          setError(failure.message);
+        }
       }
     };
     if (view === 'discover') refresh();
+    if (syncMode === 'manual') return () => controller.abort();
     const timer = window.setInterval(refresh, view === 'discover' ? 60000 : 15000);
     return () => { controller.abort(); window.clearInterval(timer); };
-  }, [view, user.id, user.demo]);
+  }, [view, user.id, user.demo, syncMode]);
 
   useEffect(() => {
     if (!connection) return;
@@ -127,6 +134,7 @@ export default function Workspace() {
   const skip = (job, skipped) => mutate('/skips/' + encodeURIComponent(job.id), 'PUT', { skipped }, job.company + (skipped ? ' moved to Skipped.' : ' restored.'));
   const decide = (id, decision) => mutate('/email-updates/' + encodeURIComponent(id) + '/decision', 'POST', decision,
     decision.status === 'accepted' ? 'Update confirmed.' : 'Suggestion ignored.');
+  const syncInbox = () => mutate('/integrations/gmail/sync', 'POST');
   const resetDemo = async () => {
     if (await mutate('/demo/reset', 'POST', undefined, 'Demo reset.')) {
       setView('applications');
@@ -165,7 +173,8 @@ export default function Workspace() {
           onSkip={skip} onSave={job => track(job, 'Saved')} onApply={(_event, job) => setPendingApply(job)} /></div>
         <div hidden={view !== 'applications'}><Applications state={state} selected={view === 'applications' ? selected : null}
           onSelect={setSelected} onView={navigate} onStage={changeStage} onNotes={saveNotes} onRemove={removeApplication} /></div>
-        {!user.demo && ['updates', 'calendar'].includes(view) && <GoogleConnection key={view} service={view === 'updates' ? 'gmail' : 'calendar'} />}
+        {!user.demo && ['updates', 'calendar'].includes(view) && <GoogleConnection key={view}
+          service={view === 'updates' ? 'gmail' : 'calendar'} syncMode={syncMode} onSyncInbox={syncInbox} />}
         {view === 'calendar' && <Calendar state={state} selected={selected} onSelect={setSelected}
           onStage={changeStage} onNotes={saveNotes} onRemove={removeApplication} />}
         {view === 'updates' && <Updates state={state} demo={user.demo} onDecision={decide} onView={navigate} onDetails={openDetails} />}

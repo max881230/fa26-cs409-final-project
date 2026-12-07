@@ -106,7 +106,7 @@ def import_gmail(db, account, gmail, extract):
     cursor, ids = gmail.discover(account["gmail_cursor"])
     with db.transaction():
         if not active_connection(db, account_id, "gmail", token):
-            return
+            return False
         with db.cursor() as cur:
             cur.executemany(
                 "INSERT INTO gmail_messages (account_id, id) VALUES (%s, %s) ON CONFLICT DO NOTHING",
@@ -126,13 +126,13 @@ def import_gmail(db, account, gmail, extract):
             message = None
         with db.transaction():
             if not active_connection(db, account_id, "gmail", token):
-                return
+                return False
             db.execute(
                 "UPDATE gmail_messages SET payload = %s, processed = %s WHERE account_id = %s AND id = %s",
                 (Jsonb(message) if message else None, message is None, account_id, row["id"]),
             )
     if len(missing) == 100:
-        return
+        return True
 
     pending = db.execute(
         """SELECT id, payload FROM gmail_messages WHERE account_id = %s AND NOT processed
@@ -153,7 +153,7 @@ def import_gmail(db, account, gmail, extract):
         with db.transaction():
             settings = active_connection(db, account_id, "gmail", token)
             if not settings:
-                return
+                return False
             if extraction is not None:
                 operations = DatabaseOperations(db, account_id)
                 try:
@@ -171,6 +171,7 @@ def import_gmail(db, account, gmail, extract):
                 "UPDATE gmail_messages SET processed = true, payload = %s WHERE account_id = %s AND id = %s",
                 (Jsonb(message) if extraction is not None else None, account_id, row["id"]),
             )
+    return True
 
 
 def export_calendar(db, account, calendar):
@@ -200,6 +201,59 @@ def export_calendar(db, account, calendar):
     return failed
 
 
+def sync_account(settings, account_id, *, services=("gmail", "calendar"), transport=None):
+    with connect(settings) as db:
+        db.autocommit = True
+        if not db.execute(
+            "SELECT pg_try_advisory_lock(hashtextextended(%s, 409)) AS acquired", (str(account_id),),
+        ).fetchone()["acquired"]:
+            return False
+        account = db.execute(
+            """SELECT g.*, a.subject FROM google_integrations g JOIN accounts a ON a.id = g.account_id
+               WHERE g.account_id = %s AND a.provider = 'google'""",
+            (account_id,),
+        ).fetchone()
+        if account is None:
+            return True
+
+        with httpx.Client(timeout=15, transport=transport) as http:
+            for service in services:
+                encrypted = account[f"{service}_refresh"]
+                if not encrypted or (service == "gmail" and not settings.recruiting_api_key):
+                    continue
+                if service == "calendar" and not db.execute(
+                    """SELECT 1 FROM calendar_sync WHERE account_id = %s
+                       AND synced_revision < revision LIMIT 1""", (account_id,),
+                ).fetchone():
+                    continue
+                error = None
+                gmail_succeeded = False
+                try:
+                    token = access_token(http, settings, encrypted)
+                    if service == "gmail":
+                        gmail_succeeded = import_gmail(db, account, Gmail(http, token), RecruitingModel(http, settings))
+                    elif export_calendar(db, account, Calendar(http, token)):
+                        error = ("Google Calendar sync failed. Choose Retry sync to try again."
+                                 if settings.sync_mode == "manual"
+                                 else "Google Calendar sync failed. It will retry automatically.")
+                except (httpx.HTTPError, InvalidToken, ValueError, KeyError) as failure:
+                    LOG.info("%s sync failed (%s)", service, type(failure).__name__)
+                    error = f"{'Gmail' if service == 'gmail' else 'Google Calendar'} sync failed. Reconnect if it persists."
+                if gmail_succeeded:
+                    db.execute(
+                        """UPDATE google_integrations SET gmail_last_synced_at = clock_timestamp(),
+                           gmail_error = NULL WHERE account_id = %s AND gmail_refresh = %s""",
+                        (account_id, encrypted),
+                    )
+                else:
+                    db.execute(
+                        f"""UPDATE google_integrations SET {service}_error = %s
+                           WHERE account_id = %s AND {service}_refresh = %s""",
+                        (error, account_id, encrypted),
+                    )
+    return True
+
+
 def sync_integrations(settings, transport=None):
     with connect(settings) as db:
         accounts = db.execute(
@@ -210,43 +264,5 @@ def sync_integrations(settings, transport=None):
                     WHERE q.account_id = g.account_id AND q.synced_revision < q.revision))"""
         ).fetchall()
 
-    with httpx.Client(timeout=15, transport=transport) as http:
-        for row in accounts:
-            account_id = row["account_id"]
-            with connect(settings) as db:
-                db.autocommit = True
-                if not db.execute(
-                    "SELECT pg_try_advisory_lock(hashtextextended(%s, 409)) AS acquired", (str(account_id),),
-                ).fetchone()["acquired"]:
-                    continue
-                account = db.execute(
-                    """SELECT g.*, a.subject FROM google_integrations g JOIN accounts a ON a.id = g.account_id
-                       WHERE g.account_id = %s AND a.provider = 'google'""",
-                    (account_id,),
-                ).fetchone()
-                if account is None:
-                    continue
-                for service in ("gmail", "calendar"):
-                    encrypted = account[f"{service}_refresh"]
-                    if not encrypted or (service == "gmail" and not settings.recruiting_api_key):
-                        continue
-                    if service == "calendar" and not db.execute(
-                        """SELECT 1 FROM calendar_sync WHERE account_id = %s
-                           AND synced_revision < revision LIMIT 1""", (account_id,),
-                    ).fetchone():
-                        continue
-                    error = None
-                    try:
-                        token = access_token(http, settings, encrypted)
-                        if service == "gmail":
-                            import_gmail(db, account, Gmail(http, token), RecruitingModel(http, settings))
-                        elif export_calendar(db, account, Calendar(http, token)):
-                            error = "Google Calendar sync failed. It will retry automatically."
-                    except (httpx.HTTPError, InvalidToken, ValueError, KeyError) as failure:
-                        LOG.info("%s sync failed (%s)", service, type(failure).__name__)
-                        error = f"{'Gmail' if service == 'gmail' else 'Google Calendar'} sync failed. Reconnect if it persists."
-                    db.execute(
-                        f"""UPDATE google_integrations SET {service}_error = %s
-                            WHERE account_id = %s AND {service}_refresh = %s""",
-                        (error, account_id, encrypted),
-                    )
+    for row in accounts:
+        sync_account(settings, row["account_id"], transport=transport)

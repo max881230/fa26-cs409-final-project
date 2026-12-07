@@ -22,10 +22,13 @@ class Settings:
     recruiting_model: str = ""
     recruiting_provider: str = "openai"
     lumen_api_key: str = ""
+    sync_mode: str = "automatic"
 
     def __post_init__(self):
         if self.recruiting_provider not in ("openai", "lumen"):
             raise ValueError("RECRUITING_PROVIDER must be openai or lumen.")
+        if self.sync_mode not in ("automatic", "manual"):
+            raise ValueError("SYNC_MODE must be automatic or manual.")
 
     @classmethod
     def from_env(cls):
@@ -39,6 +42,7 @@ class Settings:
             os.getenv("RECRUITING_MODEL", ""),
             os.getenv("RECRUITING_PROVIDER", "openai"),
             os.getenv("LUMEN_API_KEY", ""),
+            os.getenv("SYNC_MODE", "automatic"),
         )
 
     @property

@@ -10,13 +10,13 @@ from fastapi.staticfiles import StaticFiles
 from psycopg.types.json import Jsonb
 
 from . import auth
-from .auth import DB, User
+from .auth import DB, SyncUser, User
 from .db import ROOT, Settings
 from .demo import reset_demo_workspace
 from .discovery import refresh_listings
 from .email_updates import record_suggestion
 from .google_connections import router as connections, wake_sync
-from .google_sync import decide_and_queue, sync_integrations
+from .google_sync import decide_and_queue, sync_account, sync_integrations
 from .models import Decision, EditApplication, Preferences, RecordSuggestion, SkipListing, TrackListing
 from .workspace import (
     activity, change_stage, get_application, get_listing, load_workspace, lookup_applications, remove_application,
@@ -28,8 +28,8 @@ router = APIRouter(prefix="/api")
 
 
 @router.get("/workspace")
-def workspace(db: DB, user: User):
-    return load_workspace(db, user)
+def workspace(request: Request, db: DB, user: User):
+    return {**load_workspace(db, user), "syncMode": request.app.state.settings.sync_mode}
 
 
 @router.post("/demo/reset", status_code=204)
@@ -77,6 +77,18 @@ def save_listing(listing_id: str, edit: TrackListing, db: DB, user: User):
     return Response(status_code=204)
 
 
+@router.post("/listings/refresh", status_code=204)
+def refresh_discover(request: Request, user: SyncUser):
+    if user["provider"] != "google":
+        raise HTTPException(403, "The demo uses a sample job catalog.")
+    try:
+        refresh_listings(request.app.state.settings)
+    except (HTTPError, ValueError, psycopg.Error) as failure:
+        logging.getLogger(__name__).warning("Discover refresh failed (%s)", type(failure).__name__)
+        raise HTTPException(503, "Could not refresh Discover. Try opening it again.") from failure
+    return Response(status_code=204)
+
+
 @router.put("/skips/{listing_id}", status_code=204)
 def set_skip(listing_id: str, edit: SkipListing, db: DB, user: User):
     get_listing(db, user, listing_id)
@@ -102,8 +114,12 @@ def record_update(record: RecordSuggestion, db: DB, user: User):
 @router.post("/email-updates/{update_id}/decision")
 def decide_update(update_id: str, decision: Decision, request: Request, tasks: BackgroundTasks, db: DB, user: User):
     result = decide_and_queue(db, user["id"], update_id, decision)
-    if result["event"]:
-        tasks.add_task(wake_sync, request)
+    if result["event"] and user["provider"] == "google":
+        settings = request.app.state.settings
+        if settings.sync_mode == "manual":
+            tasks.add_task(sync_account, settings, user["id"], services=("calendar",))
+        else:
+            tasks.add_task(wake_sync, request)
     return result
 
 
@@ -115,7 +131,7 @@ def unknown_api_route(path: str):
 @asynccontextmanager
 async def lifespan(app):
     settings = app.state.settings
-    if not settings.google_enabled:
+    if not settings.google_enabled or settings.sync_mode == "manual":
         yield
         return
     loop = asyncio.get_running_loop()
