@@ -52,7 +52,8 @@ def status(request: Request, db: DB, user: User):
     ).fetchone()["total"]
     settings = request.app.state.settings
     return {
-        "googleEnabled": settings.google_enabled, "modelEnabled": bool(settings.openai_api_key),
+        "googleEnabled": settings.google_enabled, "modelEnabled": bool(settings.recruiting_api_key),
+        "modelProvider": settings.recruiting_provider,
         "gmailConnected": bool(row.get("gmail_refresh")), "calendarConnected": bool(row.get("calendar_refresh")),
         "autoConfirm": row.get("auto_confirm", False), "calendarPending": queued,
         "gmailError": row.get("gmail_error"), "calendarError": row.get("calendar_error"),
@@ -108,7 +109,7 @@ async def start_connection(service: str, request: Request, db: DB, user: User):
     account_id = google_user(user)
     google = google_client(request, service)
     settings = request.app.state.settings
-    if service == "gmail" and not settings.openai_api_key:
+    if service == "gmail" and not settings.recruiting_api_key:
         raise HTTPException(503, "Recruiting email extraction is unavailable.")
     subject = db.execute("SELECT subject FROM accounts WHERE id = %s", (account_id,)).fetchone()["subject"]
     request.session[f"connect_{service}"] = str(account_id)

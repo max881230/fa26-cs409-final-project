@@ -28,7 +28,7 @@ Choose **Sign in with Google** when available. Gmail and Calendar are optional c
 
 | To do this | In the app |
 | --- | --- |
-| Import recruiting mail | In **Updates**, choose **Connect Gmail**. The app checks recent inbox mail and then looks for new messages while the server runs. It reads candidate messages and sends recruiting email text to OpenAI for extraction. |
+| Import recruiting mail | In **Updates**, choose **Connect Gmail**. The app checks recent inbox mail and then looks for new messages while the server runs. It sends recruiting email text to the configured model provider for extraction. |
 | Review a suggestion | Open **Needs review** and expand **Source message** to read the email. Check the application, stage, date, and time zone. For a reschedule, check **Original event**. Choose **Confirm update** to save, or **Ignore** to dismiss. Each decision is final. |
 | Automate clear matches | Enable **Auto-confirm clear matches** in **Updates**. Review is the default. Ambiguous matches and suggestions to create a new application still need your decision. |
 | Export events | In **Calendar**, choose **Connect Google Calendar**. Confirmed interviews and deadlines sync to your primary Google Calendar. A reschedule updates the existing event. Date-only deadlines appear as all-day events. |

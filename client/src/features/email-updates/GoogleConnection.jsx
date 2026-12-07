@@ -9,6 +9,7 @@ export default function GoogleConnection({ service }) {
   const title = isGmail ? 'Gmail' : 'Google Calendar';
   const connected = status?.[service + 'Connected'];
   const enabled = status?.googleEnabled && (!isGmail || status.modelEnabled);
+  const provider = status?.modelProvider === 'lumen' ? 'NCSA Lumen' : 'OpenAI';
 
   useEffect(() => {
     const controller = new AbortController();
@@ -41,9 +42,9 @@ export default function GoogleConnection({ service }) {
   return <section className="jh-google-connection" aria-label={title + ' connection'}>
     <div>
       <strong>{title}</strong>
-      <p className="jh-small jh-muted">{isGmail
-        ? 'Recruiting email text is sent to OpenAI for extraction.'
-        : 'Exports confirmed events to your primary calendar.'}</p>
+      {(!isGmail || status) && <p className="jh-small jh-muted">{isGmail
+        ? `Recruiting email text is sent to ${provider} for extraction.`
+        : 'Exports confirmed events to your primary calendar.'}</p>}
       {status && !enabled && <p className="jh-small jh-muted">This connection is unavailable.</p>}
       {!isGmail && status?.calendarPending > 0 && <p className="jh-small">{status.calendarPending} waiting to sync</p>}
       {(error || status?.[service + 'Error']) && <p className="jh-auth-error" role="alert">{error || status[service + 'Error']}</p>}

@@ -123,7 +123,7 @@ class Gmail:
         cursor = profile.json()["historyId"]
         params = {
             "labelIds": "INBOX",
-            "q": 'newer_than:30d {application applied applying interview assessment offer recruiting candidate '
+            "q": 'newer_than:15d {application applied applying interview assessment offer recruiting candidate '
                  'hiring "phone screen" "coding challenge" "next steps"}',
         }
         while True:

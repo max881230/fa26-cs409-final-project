@@ -64,6 +64,7 @@ class Providers:
                 added = [{"message": {"id": key}} for key in self.messages] if self.history_replay else []
                 return httpx.Response(200, json={"historyId": "105", "history": [{"messagesAdded": added}]})
             if path.endswith("/messages"):
+                assert request.url.params["q"].startswith("newer_than:15d ")
                 ids = sorted(self.messages, reverse=True)
                 page = request.url.params.get("pageToken")
                 return httpx.Response(200, json={
@@ -265,6 +266,53 @@ class GoogleIntegrationTests(DatabaseAPITest):
         self.assertEqual(self.client.get(f"/api/email-updates/{update_id}/source").json()["from"], full_sender)
         self.assertEqual(self.providers.models.count(first["subject"]), 1)
         self.assertIsNone(self.client.get("/api/integrations").json()["gmailError"])
+
+    def test_lumen_only_configuration_imports_for_review(self):
+        self.settings = replace(
+            self.settings, recruiting_provider="lumen", openai_api_key="", lumen_api_key="fixture-lumen-key",
+        )
+        self.app.state.settings = self.settings
+        self.providers.messages = {
+            key: self.providers.messages[key] for key in ("msg-002", "msg-003")
+        }
+        attempts = []
+
+        def respond(request):
+            if request.url.host != "lumen.ncsa.illinois.edu":
+                return self.providers(request)
+            self.assertEqual(request.url.path, "/v1/chat/completions")
+            self.assertEqual(request.headers["authorization"], "Bearer fixture-lumen-key")
+            data = json.loads(request.content)
+            self.assertEqual(data["model"], "qwen4-35b-a3b")
+            system, user = data["messages"]
+            self.assertEqual((system["role"], user["role"]), ("system", "user"))
+            self.assertIn("untrusted", system["content"])
+            message = json.loads(user["content"])
+            self.assertEqual(set(message), {"from", "subject", "receivedAt", "body"})
+            attempts.append(message["subject"])
+            proposal = json.dumps({"proposal": fixture_model(message)})
+            content = f"```json\n{proposal}\n```" if len(attempts) == 1 else "{"
+            return httpx.Response(200, json={"choices": [{
+                "finish_reason": "stop", "message": {"content": content},
+            }]})
+
+        status = self.client.get("/api/integrations").json()
+        self.assertTrue(status["modelEnabled"])
+        self.assertEqual(status["modelProvider"], "lumen")
+        google = self.app.state.google_services["gmail"]
+        google.server_metadata.update(authorization_endpoint="https://accounts.google.com/o/oauth2/v2/auth", _loaded_at=True)
+        consent = self.client.get("/api/auth/google/connect/gmail", follow_redirects=False)
+        self.assertEqual(consent.status_code, 302, consent.text)
+        sync_integrations(self.settings, transport=httpx.MockTransport(respond))
+        sync_integrations(self.settings, transport=httpx.MockTransport(respond))
+
+        workspace = self.workspace()
+        self.assertEqual(workspace["events"], [])
+        self.assertEqual(len(attempts), 2)
+        self.assertEqual(
+            [(update["title"], update["status"]) for update in workspace["updates"]],
+            [("Recruiting message needs review", "pending"), ("Technical interview invitation", "pending")],
+        )
 
     def test_migration_backfills_legacy_events_without_resending_synced_events(self):
         self.sync()

@@ -216,7 +216,7 @@ def sync_integrations(settings, transport=None):
                     continue
                 for service in ("gmail", "calendar"):
                     encrypted = account[f"{service}_refresh"]
-                    if not encrypted or (service == "gmail" and not settings.openai_api_key):
+                    if not encrypted or (service == "gmail" and not settings.recruiting_api_key):
                         continue
                     if service == "calendar" and not db.execute(
                         """SELECT 1 FROM calendar_sync WHERE account_id = %s
