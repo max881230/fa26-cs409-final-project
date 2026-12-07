@@ -66,20 +66,31 @@ calendar. The server encrypts refresh tokens with the configured
 `OAUTH_SESSION_SECRET`. Reconnect after changing that secret.
 [Google OAuth web-server documentation](https://developers.google.com/identity/protocols/oauth2/web-server)
 
-Set `OPENAI_API_KEY` to enable Gmail extraction. The adapter sends likely
-recruiting email text to OpenAI as data and validates its structured
-response before recording a pending suggestion. Review can correct
-the application, stage, schedule, and original event. Auto-confirm is
-opt-in for exact matches supported by the email and a valid stage and
-schedule. Unmatched receipts can propose creating an application and
-require review.
-[OpenAI Structured Outputs](https://developers.openai.com/api/docs/guides/structured-outputs)
+Choose the model provider in the root `.env`. For OpenAI, set
+`RECRUITING_PROVIDER=openai` and `OPENAI_API_KEY`. For NCSA Lumen, set
+`RECRUITING_PROVIDER=lumen` and `LUMEN_API_KEY`. The default models are
+`gpt-4.1-mini` and `qwen4-35b-a3b`, respectively. Set `RECRUITING_MODEL`
+to use another model available to your account. For Lumen, check model access
+in the Lumen dashboard and accept its model notice if prompted. Restart the
+backend after changing `.env`.
 
-The server scans up to 30 days of likely recruiting mail in the inbox at
+The adapter sends likely recruiting email text to the selected provider and
+validates the proposal before recording a pending suggestion. Review can correct
+the application, stage, schedule, and original event. A reviewer can enter
+a company and role to create an application while confirming a stage or new
+event. Auto-confirm is opt-in for exact matches supported by the email and
+a valid stage and schedule. Unmatched receipts can propose creating an
+application and require review.
+[OpenAI Structured Outputs](https://developers.openai.com/api/docs/guides/structured-outputs) · [NCSA Lumen API](https://lumen.ncsa.illinois.edu/help/api)
+
+The server scans up to 15 days of likely recruiting mail in the inbox at
 first connection. It then checks Gmail history approximately once a minute.
-If Gmail expires the history cursor, the scan uses the same 30-day window.
+If Gmail expires the history cursor, the scan uses the same 15-day window.
 Queued IDs and processed source messages survive restarts. The Updates
 view shows the source subject and body for review.
+The importer skips clearly identified LinkedIn job alerts before extraction.
+The model is instructed to skip other job recommendations and digests while
+keeping direct recruiting messages about the recipient.
 [Google Gmail sync documentation](https://developers.google.com/workspace/gmail/api/guides/sync)
 
 Confirmed interviews and deadlines are queued with the tracker update.

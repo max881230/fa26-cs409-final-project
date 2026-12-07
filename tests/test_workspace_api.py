@@ -141,6 +141,50 @@ class WorkspaceAPITests(DatabaseAPITest):
         self.assertEqual(corrected["event"], {**figma, "when": SCHEDULE})
         self.assertIn({"app": "demo:notion", **event}, self.workspace()["events"])
 
+    def test_unmatched_interview_can_create_an_application_on_confirmation(self):
+        self.open_demo()
+        update = self.record("external-interview", None, event={
+            "title": "Technical interview", "kind": "Interview", "action": "create",
+            "replacesEventId": None, "when": None, "url": "https://example.com/interview",
+        })
+        application = {"company": "Quarry Systems", "role": "Backend Engineer"}
+        request = {"status": "accepted", "stage": "Interviewing", "manualApplication": application}
+        before = self.workspace()
+        self.assertEqual(self.decision(update, **request, appId="demo:figma").status_code, 422)
+        self.assertEqual(self.decision(update, **request).status_code, 422)
+        self.assertEqual(self.workspace(), before)
+
+        response = self.decision(update, **request, when=SCHEDULE)
+        self.assertEqual(response.status_code, 200, response.text)
+        result = response.json()
+        app_id = result["appId"]
+        self.assertEqual(app_id, f"app:{update}")
+        self.assertEqual(result["event"]["when"], SCHEDULE)
+        self.assertEqual(result["event"]["url"], "https://example.com/interview")
+        after = self.workspace()
+        created = next(app for app in after["apps"] if app["id"] == app_id)
+        self.assertEqual({key: created[key] for key in application}, application)
+        self.assertEqual(created["stage"], "Interviewing")
+        self.assertEqual(len(created["history"]), 1)
+        self.assertIn({"app": app_id, **result["event"]}, after["events"])
+        self.assertEqual(self.decision(update, **request, when=SCHEDULE).json(), result)
+        self.assertEqual(self.workspace(), after)
+
+    def test_manual_application_conflict_can_be_resolved_with_existing_application(self):
+        self.open_demo()
+        update = self.record("another-figma-update", None)
+        before = self.workspace()
+        response = self.decision(
+            update, status="accepted", stage="Interviewing",
+            manualApplication={"company": " figma ", "role": "Software Engineer, New Grad"},
+        )
+        self.assertEqual(response.status_code, 409, response.text)
+        self.assertEqual(response.json()["detail"]["applicationIds"], ["demo:figma"])
+        self.assertEqual(self.workspace(), before)
+        response = self.decision(update, status="accepted", stage="Interviewing", appId="demo:figma")
+        self.assertEqual(response.json()["appId"], "demo:figma")
+        self.assertEqual(len(self.workspace()["apps"]), len(before["apps"]))
+
     def test_concurrent_receipts_create_one_application(self):
         self.open_demo()
         proposal = {"company": "Quarry Systems", "role": "Backend Engineer, New Grad"}
@@ -246,6 +290,58 @@ class WorkspaceAPITests(DatabaseAPITest):
         tracked_ids = {app["id"] for app in workspace["apps"]}
         first_untracked = next(job for job in workspace["jobs"] if job["id"] not in tracked_ids)
         self.assertEqual((first_untracked["id"], first_untracked["preferenceMatch"]), ("demo:asana", "perfect"))
+
+    def test_remove_application_cascades_workspace_events_for_its_account(self):
+        app_id = "demo:figma"
+        path = f"/api/applications/{app_id}"
+        self.assertEqual(self.client.delete(path).status_code, 401)
+        account = self.open_demo()
+        other = self.enterContext(TestClient(self.app, base_url=self.settings.origin))
+        self.open_demo(other)
+        other_workspace = self.workspace(other)
+        update_id = "gmail:demo-mailbox:figma-message"
+        decision = self.decision(update_id, status="accepted", stage="Interviewing").json()
+        event_id = decision["event"]["id"]
+
+        def is_queued():
+            with connect(self.settings) as db:
+                return db.execute(
+                    "SELECT 1 FROM calendar_sync WHERE account_id = %s AND event_id = %s", (account, event_id),
+                ).fetchone() is not None
+
+        self.assertTrue(is_queued())
+        before = self.workspace()
+        self.assertEqual(self.client.delete(path).status_code, 204)
+        self.assertEqual(self.client.delete(path).status_code, 204)
+        self.assertEqual(self.client.get(path).status_code, 404)
+        self.assertFalse(is_queued())
+
+        after = self.workspace()
+        self.assertEqual(after["apps"], [app for app in before["apps"] if app["id"] != app_id])
+        self.assertEqual(after["events"], [event for event in before["events"] if event["app"] != app_id])
+        self.assertEqual(after["updates"], before["updates"])
+        self.assertEqual(after["jobs"], before["jobs"])
+        self.assertEqual(self.workspace(other), other_workspace)
+
+    def test_remove_application_unlinks_pending_email_matches(self):
+        self.open_demo()
+        app_id = "demo:stripe"
+        replacement_id = "gmail:demo-mailbox:stripe-message"
+        candidate_id = self.record("candidate", None, candidateAppIds=[app_id, "demo:linear"])
+        self.assertEqual(self.client.delete(f"/api/applications/{app_id}").status_code, 204)
+        self.assertEqual(self.client.put(f"/api/tracker/listings/{app_id}", json={"stage": "Saved"}).status_code, 204)
+
+        updates = {update["id"]: update for update in self.workspace()["updates"]}
+        replacement = updates[replacement_id]
+        self.assertEqual(replacement["status"], "pending")
+        self.assertIsNone(replacement["appId"])
+        self.assertIsNone(replacement["event"]["replacesEventId"])
+        self.assertEqual(updates[candidate_id]["candidateAppIds"], ["demo:linear"])
+        self.assertEqual(self.decision(replacement_id, status="accepted", stage="Applied").status_code, 422)
+        response = self.decision(replacement_id, status="accepted", stage="Applied", appId="demo:linear",
+                                 replacesEventId="linear-deadline")
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertEqual(response.json()["event"]["id"], "linear-deadline")
 
     def test_demo_reset_reseeds_only_the_current_workspace(self):
         self.assertEqual(self.client.post("/api/demo/reset").status_code, 401)

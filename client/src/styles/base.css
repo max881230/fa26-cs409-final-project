@@ -27,6 +27,7 @@
 #cs409-job-ui .jh-btn {display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:8px 12px;min-height:37px;background:var(--jh-panel);border:1.5px solid var(--jh-ink);border-radius:10px;font-size:13px;font-weight:600;white-space:normal;text-align:center;}
 #cs409-job-ui .jh-btn-main {background:var(--jh-mint);color:var(--jh-on-accent);box-shadow:2px 2px 0 var(--jh-shadow);}
 #cs409-job-ui .jh-btn-quiet {border-color:var(--jh-line);background:transparent;}
+#cs409-job-ui .jh-btn-danger {background:var(--jh-error-bg);color:var(--jh-error);border-color:var(--jh-error);}
 #cs409-job-ui .jh-link {padding:4px 0;text-align:left;text-decoration:underline;text-underline-offset:3px;font-size:13px;font-weight:600;}
 :root[data-theme="dark"] #cs409-job-ui a.jh-link {color:var(--jh-mint);}
 #cs409-job-ui .jh-layout {display:grid;grid-template-columns:minmax(0,1fr);gap:18px;align-items:start;}
@@ -58,6 +59,10 @@
 #cs409-job-ui .jh-detail-top {display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:18px;}
 #cs409-job-ui .jh-close {border:1px solid var(--jh-line);border-radius:8px;width:30px;height:30px;font-size:19px;}
 #cs409-job-ui .jh-detail-role {margin:4px 0 14px;color:var(--jh-muted);font-size:13px;}
+#cs409-job-ui .jh-detail-posting {display:grid;justify-items:start;gap:8px;margin-bottom:16px;font-size:13px;}
+#cs409-job-ui .jh-detail-posting dl {display:grid;grid-template-columns:max-content minmax(0,1fr);gap:4px 12px;margin:0;}
+#cs409-job-ui .jh-detail-posting dt {color:var(--jh-muted);}
+#cs409-job-ui .jh-detail-posting dd {margin:0;overflow-wrap:anywhere;}
 #cs409-job-ui .jh-field {display:grid;gap:5px;min-width:0;font-size:12px;}
 #cs409-job-ui .jh-field input,#cs409-job-ui .jh-field select,#cs409-job-ui .jh-field textarea {border:1px solid var(--jh-line);border-radius:9px;background:var(--jh-panel);padding:8px;width:100%;min-width:0;font-size:14px;}
 #cs409-job-ui .jh-field textarea {resize:vertical;min-height:92px;line-height:1.5;}
@@ -70,7 +75,7 @@
 #cs409-job-ui .jh-timeline li {border-left:2px solid var(--jh-line);padding:0 0 12px 12px;font-size:12px;}
 #cs409-job-ui .jh-timeline li:last-child {padding-bottom:0;}
 #cs409-job-ui .jh-timeline small {display:block;color:var(--jh-muted);font-size:11px;}
-#cs409-job-ui .jh-note-actions {margin-top:8px;display:flex;justify-content:flex-end;}
+#cs409-job-ui .jh-note-actions {margin-top:8px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;}
 #cs409-job-ui #jh-notice {display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:16px;padding:10px 13px;border-radius:10px;background:var(--jh-mint);color:var(--jh-on-accent);font-size:13px;}
 #cs409-job-ui .jh-sectionlabel {font-size:11px;font-weight:700;letter-spacing:1px;color:var(--jh-muted);margin:0 0 10px;}
 #cs409-job-ui .jh-empty {padding:28px;text-align:center;color:var(--jh-muted);}

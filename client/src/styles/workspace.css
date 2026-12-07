@@ -46,6 +46,8 @@ html,body,#root {margin:0;padding:0;width:100%;min-width:0;background:var(--jh-p
 #cs409-job-ui .jh-listing-refresh svg {flex-shrink:0;}
 #cs409-job-ui .jh-pagination {display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-top:18px;font-size:12px;color:var(--jh-muted);}
 #cs409-job-ui .jh-pagination>div {display:flex;align-items:center;flex-wrap:wrap;gap:6px;}
+#cs409-job-ui .jh-page-window {display:flex;align-items:center;gap:6px;}
+#cs409-job-ui .jh-page-status {display:none;white-space:nowrap;}
 #cs409-job-ui .jh-page-number {border:1px solid var(--jh-line);border-radius:8px;background:var(--jh-panel);min-width:34px;min-height:36px;padding:5px 9px;}
 #cs409-job-ui .jh-page-number[aria-current="page"] {background:var(--jh-ink);color:var(--jh-panel);border-color:var(--jh-ink);}
 #cs409-job-ui .jh-notes {display:block;box-sizing:border-box;width:100%;min-height:110px;margin-top:7px;border:1px solid var(--jh-line);border-radius:9px;background:var(--jh-panel);color:var(--jh-ink);padding:10px;font:inherit;resize:vertical;}
@@ -62,6 +64,8 @@ html,body,#root {margin:0;padding:0;width:100%;min-width:0;background:var(--jh-p
   #cs409-job-ui .jh-position-row {grid-template-columns:minmax(0,1fr);gap:12px;}
   #cs409-job-ui .jh-preference-fields {grid-template-columns:minmax(0,1fr);}
   #cs409-job-ui .jh-position-actions {justify-content:flex-start;}
+  #cs409-job-ui .jh-page-window {display:none;}
+  #cs409-job-ui .jh-page-status {display:inline;}
   #cs409-job-ui .jh-notes {font-size:16px;}
 }
 @media(pointer:coarse) {#cs409-job-ui .jh-pagination button {min-width:44px;min-height:44px;}}

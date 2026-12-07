@@ -19,7 +19,13 @@ class Settings:
     google_client_secret: str = ""
     oauth_session_secret: str = ""
     openai_api_key: str = ""
-    recruiting_model: str = "gpt-4.1-mini"
+    recruiting_model: str = ""
+    recruiting_provider: str = "openai"
+    lumen_api_key: str = ""
+
+    def __post_init__(self):
+        if self.recruiting_provider not in ("openai", "lumen"):
+            raise ValueError("RECRUITING_PROVIDER must be openai or lumen.")
 
     @classmethod
     def from_env(cls):
@@ -30,8 +36,14 @@ class Settings:
             os.getenv("GOOGLE_CLIENT_SECRET", ""),
             os.getenv("OAUTH_SESSION_SECRET", ""),
             os.getenv("OPENAI_API_KEY", ""),
-            os.getenv("RECRUITING_MODEL", "gpt-4.1-mini"),
+            os.getenv("RECRUITING_MODEL", ""),
+            os.getenv("RECRUITING_PROVIDER", "openai"),
+            os.getenv("LUMEN_API_KEY", ""),
         )
+
+    @property
+    def recruiting_api_key(self):
+        return self.lumen_api_key if self.recruiting_provider == "lumen" else self.openai_api_key
 
     @property
     def google_enabled(self):

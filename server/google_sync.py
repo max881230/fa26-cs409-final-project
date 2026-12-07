@@ -1,5 +1,6 @@
 import logging
 import re
+from email.utils import parseaddr
 
 import httpx
 from cryptography.fernet import InvalidToken
@@ -19,6 +20,7 @@ RECRUITING = re.compile(
     r"\b(application|apply|applied|applying|interview|assessment|offer|recruit\w*|candidate|candidacy"
     r"|hiring|phone screen|coding challenge|next steps)\b", re.I,
 )
+JOB_ALERT = re.compile(r"\bjob[\s-]+alerts?\b", re.I)
 STAGE_ACTIONS = {
     "Saved": {"Applied", "Interviewing", "Offered", "Rejected"},
     "Applied": {"Applied", "Interviewing", "Offered", "Rejected"},
@@ -90,6 +92,14 @@ def active_connection(db, account_id, service, token):
     return row if row and row[f"{service}_refresh"] == token else None
 
 
+def is_linkedin_job_alert(message):
+    name, address = parseaddr(message["from"])
+    domain = address.rpartition("@")[2].casefold()
+    return (domain == "linkedin.com" or domain.endswith(".linkedin.com")) and bool(
+        JOB_ALERT.search(name) or JOB_ALERT.search(message["subject"])
+    )
+
+
 def import_gmail(db, account, gmail, extract):
     account_id = account["account_id"]
     token = account["gmail_refresh"]
@@ -131,13 +141,15 @@ def import_gmail(db, account, gmail, extract):
     ).fetchall()
     for row in pending:
         message = row["payload"]
-        try:
-            extraction = extract({
-                "from": message["from"], "subject": message["subject"],
-                "receivedAt": message["receivedAt"], "body": message["body"][:16000],
-            })
-        except ValueError:
-            extraction = MANUAL_REVIEW
+        extraction = None
+        if not is_linkedin_job_alert(message):
+            try:
+                extraction = extract({
+                    "from": message["from"], "subject": message["subject"],
+                    "receivedAt": message["receivedAt"], "body": message["body"][:16000],
+                })
+            except ValueError:
+                extraction = MANUAL_REVIEW
         with db.transaction():
             settings = active_connection(db, account_id, "gmail", token)
             if not settings:
@@ -216,7 +228,7 @@ def sync_integrations(settings, transport=None):
                     continue
                 for service in ("gmail", "calendar"):
                     encrypted = account[f"{service}_refresh"]
-                    if not encrypted or (service == "gmail" and not settings.openai_api_key):
+                    if not encrypted or (service == "gmail" and not settings.recruiting_api_key):
                         continue
                     if service == "calendar" and not db.execute(
                         """SELECT 1 FROM calendar_sync WHERE account_id = %s

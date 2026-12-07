@@ -6,7 +6,7 @@ import Badge from '../../components/ui/Badge.jsx';
 import Pagination from '../../components/ui/Pagination.jsx';
 import Details from './Details.jsx';
 
-export default function Applications({ state, selected, onSelect, onView, onStage, onNotes }) {
+export default function Applications({ state, selected, onSelect, onView, onStage, onNotes, onRemove }) {
   const pending = pendingUpdates(state);
   const [filter, setFilter] = useState('All');
   const [page, setPage] = useState(1);
@@ -42,7 +42,8 @@ export default function Applications({ state, selected, onSelect, onView, onStag
         })}{!result.total && <p className="jh-empty">No applications in this stage.</p>}</div>
         <Pagination label="Applications" result={result} onPage={value => { setPage(value); onSelect(null); }} />
       </section>
-      {app && <Details key={`${app.id}:${app.stage}`} app={app} events={state.events} today={state.today} onClose={() => onSelect(null)} onStage={onStage} onNotes={onNotes} />}
+      {app && <Details key={`${app.id}:${app.stage}`} app={app} events={state.events} today={state.today}
+        onClose={() => onSelect(null)} onStage={onStage} onNotes={onNotes} onRemove={onRemove} />}
     </div>
   </>;
 }

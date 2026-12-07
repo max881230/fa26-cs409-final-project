@@ -49,6 +49,33 @@ def change_stage(db, account_id, app_id, stage, entry):
     )
 
 
+def remove_application(db, account_id, app_id):
+    removed = db.execute(
+        "DELETE FROM applications WHERE account_id = %s AND id = %s",
+        (account_id, app_id),
+    )
+    if not removed.rowcount:
+        return
+
+    pending = db.execute(
+        """SELECT id, proposal FROM email_updates WHERE account_id = %s AND decision IS NULL
+           AND (proposal->>'appId' = %s OR (proposal->'candidateAppIds') ? %s)""",
+        (account_id, app_id, app_id),
+    ).fetchall()
+    for update in pending:
+        proposal = update["proposal"]
+        if proposal["appId"] == app_id:
+            proposal["appId"] = None
+            if proposal["event"]:
+                proposal["event"]["replacesEventId"] = None
+        else:
+            proposal["candidateAppIds"].remove(app_id)
+        db.execute(
+            "UPDATE email_updates SET proposal = %s WHERE account_id = %s AND id = %s",
+            (Jsonb(proposal), account_id, update["id"]),
+        )
+
+
 def track_listing(db, user, listing_id, stage):
     job = get_listing(db, user, listing_id)
     account_id = user["id"]

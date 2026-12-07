@@ -18,7 +18,10 @@ from .email_updates import record_suggestion
 from .google_connections import router as connections, wake_sync
 from .google_sync import decide_and_queue, sync_integrations
 from .models import Decision, EditApplication, Preferences, RecordSuggestion, SkipListing, TrackListing
-from .workspace import activity, change_stage, get_application, get_listing, load_workspace, lookup_applications, track_listing
+from .workspace import (
+    activity, change_stage, get_application, get_listing, load_workspace, lookup_applications, remove_application,
+    track_listing,
+)
 
 
 router = APIRouter(prefix="/api")
@@ -59,6 +62,12 @@ def edit_application(app_id: str, edit: EditApplication, db: DB, user: User):
             "UPDATE applications SET notes = %s WHERE account_id = %s AND id = %s",
             (edit.notes, account_id, app_id),
         )
+    return Response(status_code=204)
+
+
+@router.delete("/applications/{app_id}", status_code=204)
+def delete_application(app_id: str, db: DB, user: User):
+    remove_application(db, user["id"], app_id)
     return Response(status_code=204)
 
 

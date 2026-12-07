@@ -67,11 +67,12 @@ proposed event schedule, using the same date-only or timed shape as
 suggestions take no `when`.
 
 The reviewer can supply an `appId` from their workspace to resolve an
-unmatched suggestion or correct the proposed match. Candidates are review
-hints. If the stored suggestion proposes `newApplication`, the reviewer can
-instead send `createApplication: true`. A newly created application uses
-the proposed company and role, the confirmed stage, and ID
-`app:<suggestion ID>`. The confirmation transaction rechecks the company
+unmatched suggestion or correct the proposed match. Candidates are review hints.
+To confirm a stored `newApplication` proposal, send `createApplication: true`.
+For a stage-only update or a new event, the reviewer can enter their own
+`manualApplication: {company, role}`. Send at most one of these application
+selectors. A newly created application uses the chosen company and role,
+the confirmed stage, and ID `app:<suggestion ID>`. The transaction rechecks the company
 and role against tracked applications for this user, ignoring case and
 surrounding spaces. If one already exists, the API returns HTTP 409 with
 `detail: {message, applicationIds}` and keeps the suggestion pending. The
