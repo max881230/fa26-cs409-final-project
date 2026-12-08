@@ -42,6 +42,6 @@ Use **Disconnect Gmail** or **Disconnect Google Calendar** in the corresponding 
 
 For installation, demo data, provider configuration, and test commands, see the
 [setup guide](server/README.md). The [architecture guide](docs/architecture.md)
-describes the running FastAPI and PostgreSQL app. If you are moving the backend
-to JavaScript, start with the [migration handoff](docs/backend-migration.md) for
-the API inventory, migration order, and acceptance checks.
+describes the Express and PostgreSQL app. The
+[migration handoff](docs/backend-migration.md) records the Python baseline,
+API inventory, and cutover checks.
