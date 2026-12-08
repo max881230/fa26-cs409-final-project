@@ -325,6 +325,9 @@ const isEntrypoint =
 if (isEntrypoint) {
   const settings = Settings.fromEnv();
   const app = createApp(settings);
+  if (settings.googleEnabled && settings.secureCookies && settings.pilotEmails.length === 0) {
+    console.warn("PILOT_GOOGLE_EMAILS is empty: any Google account allowed by OAuth can sign in.");
+  }
   const stopWorkers = startBackgroundWorkers(app);
   const port = Number(process.env.PORT || 8000);
 

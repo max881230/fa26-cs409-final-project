@@ -21,7 +21,10 @@ const googleConfig = {
 };
 
 test("Google sign-in, Gmail, and Calendar require their own verified OpenID nonce", async (t) => {
-  const { request, pool, settings } = await startWorkspace(t, googleConfig);
+  const { request, pool, settings } = await startWorkspace(t, {
+    ...googleConfig,
+    pilotEmails: ["Pilot@Example.com"],
+  });
   const issuer = "https://accounts.google.com";
   const tokenEndpoint = "https://oauth2.googleapis.com/token";
   const keyId = "test-key";
@@ -89,7 +92,12 @@ test("Google sign-in, Gmail, and Calendar require their own verified OpenID nonc
   }
 
   const signIn = "/api/auth/google";
-  const identity = { sub: "fixture-google-account", name: "Fixture User" };
+  const identity = {
+    sub: "fixture-google-account",
+    name: "Fixture User",
+    email: "pilot@example.COM",
+    email_verified: true,
+  };
   const failedSignIn = settings.origin + "/?signIn=failed";
   const nonce = await begin(signIn);
   assert.equal((await finish(signIn, { ...identity, nonce }, "bad-state")).location, failedSignIn);
@@ -103,6 +111,18 @@ test("Google sign-in, Gmail, and Calendar require their own verified OpenID nonc
     assert.ok(failed.cookies.every((cookie) => !cookie.startsWith(SESSION + "=")));
   }
   assert.equal((await pool.query("SELECT count(*) FROM sessions")).rows[0].count, "0");
+
+  const outsiders = [
+    { ...identity, sub: "outsider", email: "outsider@example.com" },
+    { ...identity, sub: "unverified", email_verified: false },
+    { sub: "no-email", name: "No Email" },
+  ];
+  for (const outsider of outsiders) {
+    const denied = await finish(signIn, { ...outsider, nonce: await begin(signIn) });
+    assert.equal(denied.location, settings.origin + "/?signIn=denied");
+    assert.ok(denied.cookies.every((value) => !value.startsWith(SESSION + "=")));
+  }
+  assert.equal((await pool.query("SELECT count(*) FROM accounts WHERE provider = 'google'")).rows[0].count, "0");
 
   const signedIn = await finish(signIn, { ...identity, nonce: await begin(signIn) });
   assert.equal(signedIn.location, settings.origin + "/");
