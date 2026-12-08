@@ -18,11 +18,11 @@
 - Source files live in `client/src/`; `client/index.html` is Vite's source entry.
 - `npm run build` generates only `client/dist/`. Build output is disposable and
   must not be committed.
-- Run the local app with FastAPI and PostgreSQL using the
+- Run the local app with Express and PostgreSQL using the
   [setup guide](server/README.md#run-locally). Vite's development server proxies
-  API requests to FastAPI.
+  API requests to Express.
 - Keep Sites publishing and hosting configuration outside this repository.
   Publish or synchronize a Sites workspace only when explicitly requested.
-- `server/` contains the current Python backend. See the
+- `server/` contains the Express backend. See the
   [architecture guide](docs/architecture.md) for current behavior and the
-  [backend migration handoff](docs/backend-migration.md) for the JavaScript port.
+  [backend migration handoff](docs/backend-migration.md) for the Python baseline.

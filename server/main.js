@@ -5,7 +5,7 @@ import cookieParser from "cookie-parser";
 import express from "express";
 
 import * as auth from "./auth.js";
-import { withSyncUser, withUserTx } from "./auth.js";
+import { withAuthenticatedUser, withUserTx } from "./auth.js";
 import { createPool, ROOT, Settings, withTransaction } from "./db.js";
 import { resetDemoWorkspace } from "./demo.js";
 import { refreshListings } from "./discovery.js";
@@ -37,41 +37,40 @@ const apiRouter = express.Router();
 
 apiRouter.get(
   "/workspace",
-  withUserTx(async (req, res, db, user) => {
+  withUserTx(async (req, db, user) => {
     const workspace = await loadWorkspace(db, user);
-    res.json({ ...workspace, syncMode: req.app.locals.settings.syncMode });
+    return { ...workspace, syncMode: req.app.locals.settings.syncMode };
   })
 );
 
 apiRouter.post(
   "/demo/reset",
-  withUserTx(async (_req, res, db, user) => {
+  withUserTx(async (_req, db, user) => {
     if (user.provider !== "demo") {
       throw new HttpError(403, "Reset is only available in demo workspaces.");
     }
     await resetDemoWorkspace(db, user);
-    res.status(204).end();
   })
 );
 
 apiRouter.get(
   "/applications",
-  withUserTx(async (_req, res, db, user) => {
-    res.json({ applications: await lookupApplications(db, user.id) });
+  withUserTx(async (_req, db, user) => {
+    return { applications: await lookupApplications(db, user.id) };
   })
 );
 
 apiRouter.get(
   "/applications/:appId",
-  withUserTx(async (req, res, db, user) => {
+  withUserTx(async (req, db, user) => {
     const { job, ...app } = await getApplication(db, user.id, req.params.appId);
-    res.json({ ...(job || {}), ...app });
+    return { ...(job || {}), ...app };
   })
 );
 
 apiRouter.patch(
   "/applications/:appId",
-  withUserTx(async (req, res, db, user) => {
+  withUserTx(async (req, db, user) => {
     const edit = parseBody(EditApplicationSchema, req.body);
     const accountId = user.id;
     const appId = req.params.appId;
@@ -92,30 +91,27 @@ apiRouter.patch(
         [edit.notes, accountId, appId]
       );
     }
-    res.status(204).end();
   })
 );
 
 apiRouter.delete(
   "/applications/:appId",
-  withUserTx(async (req, res, db, user) => {
+  withUserTx(async (req, db, user) => {
     await removeApplication(db, user.id, req.params.appId);
-    res.status(204).end();
   })
 );
 
 apiRouter.put(
   "/tracker/listings/:listingId",
-  withUserTx(async (req, res, db, user) => {
+  withUserTx(async (req, db, user) => {
     const edit = parseBody(TrackListingSchema, req.body);
     await trackListing(db, user, req.params.listingId, edit.stage);
-    res.status(204).end();
   })
 );
 
 apiRouter.post(
   "/listings/refresh",
-  withSyncUser(async (req, res, user) => {
+  withAuthenticatedUser(async (req, res, user) => {
     if (user.provider !== "google") {
       throw new HttpError(403, "The demo uses a sample job catalog.");
     }
@@ -134,7 +130,7 @@ apiRouter.post(
 
 apiRouter.put(
   "/skips/:listingId",
-  withUserTx(async (req, res, db, user) => {
+  withUserTx(async (req, db, user) => {
     const edit = parseBody(SkipListingSchema, req.body);
     const listingId = req.params.listingId;
     await getListing(db, user, listingId);
@@ -149,28 +145,26 @@ apiRouter.put(
         [user.id, listingId]
       );
     }
-    res.status(204).end();
   })
 );
 
 apiRouter.put(
   "/preferences",
-  withUserTx(async (req, res, db, user) => {
+  withUserTx(async (req, db, user) => {
     const values = parseBody(PreferencesSchema, req.body);
     await db.query("UPDATE accounts SET preferences = $1::jsonb WHERE id = $2", [
       JSON.stringify(values),
       user.id,
     ]);
-    res.json(values);
+    return values;
   })
 );
 
 apiRouter.post(
   "/email-updates",
-  withUserTx(async (req, res, db, user) => {
+  withUserTx(async (req, db, user) => {
     const record = parseBody(RecordSuggestionSchema, req.body);
-    const result = await recordSuggestion(db, user.id, record);
-    res.json(result);
+    return recordSuggestion(db, user.id, record);
   })
 );
 
@@ -310,7 +304,8 @@ export function createApp(settings = Settings.fromEnv()) {
   }
 
   // Central error handler matching FastAPI {"detail": ...}
-  app.use((err, _req, res, _next) => {
+  app.use((err, _req, res, next) => {
+    if (res.headersSent) return next(err);
     if (err instanceof HttpError) {
       return res.status(err.status).json({ detail: err.detail });
     }

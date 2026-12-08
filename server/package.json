@@ -4,6 +4,7 @@
   "type": "module",
   "scripts": {
     "start": "node main.js",
+    "test": "node --test test/*.test.js",
     "migrate": "node cli.js migrate",
     "seed-demo": "node cli.js seed-demo",
     "refresh-listings": "node cli.js refresh-listings",

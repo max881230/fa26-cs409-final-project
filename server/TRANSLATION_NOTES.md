@@ -8,13 +8,17 @@ Key porting details:
 
 - bytea token comparison: activeConnection compares Buffer values with .equals() rather than ===, preventing false mismatches on gmail_refresh/calendar_refresh columns.
 
-- Additional dependencies: Add mailparser and htmlparser2 to package.json for MIME decoding and HTML link extraction. `npm install mailparser htmlparser2`
+- MIME decoding and HTML link extraction use the locked mailparser and htmlparser2 dependencies.
 
 Added scripts for server migration. The `migrate` script and `seed-demo` script will require a running Postgres instance (perhaps from docker).
 
-```
-npm run server:install
+```sh
+npm ci
+npm --prefix server ci
 npm run server:migrate
 npm run server:seed-demo
+npm run build
 npm run server:start
 ```
+
+See the [setup guide](README.md#checks) for the Express and PostgreSQL tests.

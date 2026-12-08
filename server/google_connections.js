@@ -4,7 +4,7 @@ import {
   clearOAuthSession,
   readOAuthSession,
   requireUser,
-  withSyncUser,
+  withAuthenticatedUser,
   withUserTx,
 } from "./auth.js";
 import { withTransaction } from "./db.js";
@@ -46,7 +46,7 @@ export function wakeSync(req) {
 
 router.get(
   "/integrations",
-  withUserTx(async (req, res, db, user) => {
+  withUserTx(async (req, db, user) => {
     const accountId = googleUser(user);
     const { rows: intRows } = await db.query(
       "SELECT * FROM google_integrations WHERE account_id = $1",
@@ -64,7 +64,7 @@ router.get(
     );
 
     const settings = req.app.locals.settings;
-    res.json({
+    return {
       googleEnabled: settings.googleEnabled,
       modelEnabled: Boolean(settings.recruitingApiKey),
       modelProvider: settings.recruitingProvider,
@@ -76,13 +76,13 @@ router.get(
       calendarError: row.calendar_error ?? null,
       gmailLastSyncedAt: row.gmail_last_synced_at ?? null,
       gmailPending: Number(gmailRows[0].total),
-    });
+    };
   })
 );
 
 router.put(
   "/integrations/gmail",
-  withUserTx(async (req, res, db, user) => {
+  withUserTx(async (req, db, user) => {
     const edit = parseBody(GmailPreferenceSchema, req.body);
     const accountId = googleUser(user);
     await db.query(
@@ -91,13 +91,12 @@ router.put(
        ON CONFLICT (account_id) DO UPDATE SET auto_confirm = EXCLUDED.auto_confirm`,
       [accountId, edit.autoConfirm]
     );
-    res.status(204).end();
   })
 );
 
 router.delete(
   "/integrations/:service",
-  withUserTx(async (req, res, db, user) => {
+  withUserTx(async (req, db, user) => {
     const accountId = googleUser(user);
     const { service } = req.params;
     if (!(service in SCOPES)) {
@@ -109,13 +108,12 @@ router.delete(
        WHERE account_id = $1`,
       [accountId]
     );
-    res.status(204).end();
   })
 );
 
 router.post(
   "/integrations/gmail/sync",
-  withSyncUser(async (req, res, user) => {
+  withAuthenticatedUser(async (req, res, user) => {
     const accountId = googleUser(user);
     const settings = req.app.locals.settings;
     if (!settings.googleEnabled || !settings.recruitingApiKey) {
@@ -147,7 +145,7 @@ router.post(
 
 router.post(
   "/integrations/retry",
-  withSyncUser(async (req, res, user) => {
+  withAuthenticatedUser(async (req, res, user) => {
     const accountId = googleUser(user);
     const settings = req.app.locals.settings;
     if (settings.syncMode === "automatic") {
@@ -169,7 +167,7 @@ router.post(
 
 router.get(
   "/email-updates/:updateId/source",
-  withUserTx(async (req, res, db, user) => {
+  withUserTx(async (req, db, user) => {
     const accountId = googleUser(user);
     const { rows } = await db.query(
       `SELECT m.payload
@@ -183,13 +181,13 @@ router.get(
     if (rows.length === 0) {
       throw new HttpError(404, "Imported message not found.");
     }
-    res.json(rows[0].payload);
+    return rows[0].payload;
   })
 );
 
 router.get(
   `${CONNECT}:service`,
-  withUserTx(async (req, res, db, user) => {
+  withAuthenticatedUser(async (req, res, user) => {
     const { service } = req.params;
     const accountId = googleUser(user);
     const google = googleClient(req, service);
@@ -198,17 +196,11 @@ router.get(
     if (service === "gmail" && !settings.recruitingApiKey) {
       throw new HttpError(503, "Recruiting email extraction is unavailable.");
     }
-    const { rows } = await db.query(
-      "SELECT subject FROM accounts WHERE id = $1",
-      [accountId]
-    );
-    const subject = rows[0].subject;
-
     await google.authorizeRedirect(
       req,
       res,
       `${settings.origin}/api${CONNECT}${service}/callback`,
-      { access_type: "offline", prompt: "consent", login_hint: subject },
+      { access_type: "offline", prompt: "consent", login_hint: user.subject },
       { [`connect_${service}`]: String(accountId) }
     );
   })
@@ -236,15 +228,9 @@ router.get(
         );
       }
 
-      const { rows } = await db.query(
-        "SELECT subject FROM accounts WHERE id = $1",
-        [accountId]
-      );
-      const subject = rows[0].subject;
-
       try {
         const token = await google.authorizeAccessToken(req, res);
-        const sameUser = token.userinfo?.sub === subject;
+        const sameUser = token.userinfo.sub === user.subject;
         const scopes = (token.scope || "").split(/\s+/);
         if (sameUser && scopes.includes(SCOPES[service]) && token.refresh_token) {
           const secret = tokenCipher(settings).encrypt(token.refresh_token);

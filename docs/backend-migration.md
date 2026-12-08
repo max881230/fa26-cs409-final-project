@@ -1,47 +1,46 @@
 # Python to JavaScript backend handoff
 
-The reference implementation is FastAPI and PostgreSQL at commit `8f7c3a5`.
-The migration replaces the Python runtime with a JavaScript backend and keeps
-the current React workflows, PostgreSQL data, and API behavior. Node.js with
-Express and `pg` is the suggested implementation. The maintainer can confirm
-the framework choice before starting the port.
+The [Python baseline](https://github.com/max881230/fa26-cs409-final-project/tree/9b0063d)
+uses FastAPI and includes manual sync. This branch uses Node.js with Express
+and `pg` for the same React workflows and PostgreSQL schema. Use the
+[Express setup guide](../server/README.md) to run this branch.
 
 Keep **Sign in with Google** for personal accounts and **Open demo** for
 seeded workspaces. Both continue to use server sessions. Gmail and Google
 Calendar remain separate, optional connections. A username/password flow is
 outside the scope of this migration.
 
-Port the [manual sync additions](#manual-sync-additions) alongside this baseline
-when using the request-driven deployment mode.
+The [manual sync contracts](#manual-sync-additions) apply in request-driven mode.
 
 ## Establish the Python baseline
 
-1. Run the [current local setup](../server/README.md#run-locally). Apply the SQL
+1. Check out the Python baseline in a separate worktree and follow its
+   [local setup](https://github.com/max881230/fa26-cs409-final-project/blob/9b0063d/server/README.md#run-locally). Apply the SQL
    migrations, seed the demo catalog, build React, and start FastAPI. Verify
    that Open demo loads a populated Applications tab.
 2. Run `npm test`, `npm run build`, and the
-   [Python checks with TEST_DATABASE_URL set](../server/README.md#checks).
+   [Python checks with TEST_DATABASE_URL set](https://github.com/max881230/fa26-cs409-final-project/blob/9b0063d/server/README.md#checks).
    Use a local test database. The PostgreSQL suites create isolated schemas.
-3. Run the [offline email harness](../server/recruiting-email-harness.md).
+3. Run the [baseline offline email harness](https://github.com/max881230/fa26-cs409-final-project/blob/9b0063d/server/recruiting-email-harness.md).
    Keep the [shared email cases](../tests/fixtures/email-update-cases.json)
    and [model fixtures](../tests/fixtures/recruiting-email-model.json) as
    inputs to the Node tests. Capture representative response bodies from
    the synthetic demo if an API field is unclear.
 
-## Port in this order
+## Implementation map
 
-| Step | Python reference | First working result |
+| Area | Express implementation | What to verify |
 | --- | --- | --- |
-| 1. Server and database | [main.py](../server/main.py), [db.py](../server/db.py), [cli.py](../server/cli.py), [migrations](../server/migrations/) | Serve the built React app and JSON API on the same origin. Apply existing migrations and seed a disposable PostgreSQL environment. |
-| 2. Sessions and workspace | [auth.py](../server/auth.py), [workspace.py](../server/workspace.py), [demo.py](../server/demo.py), [models.py](../server/models.py) | Open demo, reload, track and edit roles, remove a role, reset the demo, and sign out. Port Google sign-in and verify separate personal workspaces. |
-| 3. Review and discovery | [email_updates.py](../server/email_updates.py), [discovery.py](../server/discovery.py), [email contract](../shared/email-update-contract.md) | Decide seeded suggestions, edit schedules, resolve matches, and refresh and rank the job catalog. |
-| 4. Google and model workers | [google_connections.py](../server/google_connections.py), [google_providers.py](../server/google_providers.py), [google_sync.py](../server/google_sync.py), [recruiting_email.py](../server/recruiting_email.py), [recruiting_model.py](../server/recruiting_model.py) | Connect providers, import mail, extract and review suggestions, export events, and recover after a retry or restart. |
+| 1. Server and database | [main.js](../server/main.js), [db.js](../server/db.js), [cli.js](../server/cli.js), [migrations](../server/migrations/) | Serve the built React app and JSON API on the same origin. Apply existing migrations and seed a disposable PostgreSQL environment. |
+| 2. Sessions and workspace | [auth.js](../server/auth.js), [workspace.js](../server/workspace.js), [demo.js](../server/demo.js), [models.js](../server/models.js) | Open demo, reload, track and edit roles, remove a role, reset the demo, and sign out. Verify separate personal workspaces. |
+| 3. Review and discovery | [email_updates.js](../server/email_updates.js), [discovery.js](../server/discovery.js), [email contract](../shared/email-update-contract.md) | Decide seeded suggestions, edit schedules, resolve matches, and refresh and rank the job catalog. |
+| 4. Google and model workers | [google_connections.js](../server/google_connections.js), [google_providers.js](../server/google_providers.js), [google_sync.js](../server/google_sync.js), [recruiting_email.js](../server/recruiting_email.js), [recruiting_model.js](../server/recruiting_model.js) | Connect providers, import mail, extract and review suggestions, export events, and recover after a retry or restart. |
 | 5. Cutover | [Client API helper](../client/src/lib/api.js), [Vite config](../client/vite.config.js), [setup guide](../server/README.md) | Run the acceptance checks on Node and update the package scripts, startup commands, and deployment instructions. |
 
 ## API compatibility
 
-The paths below are relative to `/api`. Use the FastAPI `/docs` page and
-the existing tests to resolve payload details and error cases.
+The paths below are relative to `/api`. Use the Express route handlers and
+the tests to resolve payload details and error cases.
 
 | Area | Routes | What the client depends on |
 | --- | --- | --- |
@@ -61,7 +60,7 @@ mutations and its `Cache-Control: no-store` behavior. Keep the browser origin,
 cookie behavior, and callback paths aligned with `APP_ORIGIN`. The Vite proxy
 currently forwards `/api` to port 8000.
 
-Port request validation from [models.py](../server/models.py), including
+Request validation in [models.js](../server/models.js) covers
 unknown fields, enums, lengths, IDs, and the two schedule shapes. A date-only
 deadline stays a `YYYY-MM-DD` string. A timed event carries `startsAt` and
 `timeZone`, and the timestamp offset must agree with the IANA zone. Include
@@ -71,8 +70,7 @@ checks.
 ## Manual sync additions
 
 The server accepts `SYNC_MODE=automatic` (default) or `manual`. In manual mode
-the server skips scheduled work and the client skips polling. Preserve these
-additions when porting to Node.
+the server skips scheduled work and the client skips polling.
 
 | API | Contract |
 | --- | --- |
@@ -85,7 +83,7 @@ additions when porting to Node.
 Apply [migration 005](../server/migrations/005_gmail_sync_timestamp.sql).
 Reuse the cursor, account lock, and durable queue for request-triggered work.
 Attempt Calendar export only after the review transaction commits. Use the
-[manual integration tests](../tests/test_google_integrations.py) to verify
+[manual integration tests](../server/test/google.test.js) to verify
 account scoping, inbox replay, retry, and refresh behavior.
 
 ## Data and concurrency
@@ -152,11 +150,10 @@ restored.
 | Discover and operations | Refresh the catalog, verify preference ranking and skip/restore, simulate a feed failure, and verify the last good data remain available. Start the app from the documented commands and run build and test checks. |
 | Live Google smoke test | With a permitted test account and a synthetic recruiting email, complete sign-in and the two consents. Confirm the imported suggestion and verify that the time and link reach Google Calendar, then check a reschedule. Record any provider check still pending. |
 
-Use [workspace API tests](../tests/test_workspace_api.py) for authentication,
-ownership, concurrent decisions, removals, demo reset, and listing refresh.
-Use [provider integration tests](../tests/test_google_integrations.py) for
-consent checks, replay, and retries with simulated providers. The
-[offline extraction tests](../tests/test_recruiting_email.py) and
-[JavaScript contract tests](../tests/email-update-contract.test.js) are
-additional parity fixtures. A passing frontend suite alone does not exercise
-the running backend.
+Use `npm run server:test` to run the
+[workspace API tests](../server/test/workspace.test.js) and
+[provider integration tests](../server/test/google.test.js). The
+[JavaScript contract tests](../tests/email-update-contract.test.js) and
+`npm run server:harness` exercise additional offline cases. The
+[Python tests](https://github.com/max881230/fa26-cs409-final-project/tree/9b0063d/tests)
+remain a reference for behavior across the cutover.

@@ -95,6 +95,7 @@ function createGoogleOAuthClient({ name, clientId, clientSecret, scope, settings
     async authorizeRedirect(req, res, redirectUri, extraParams = {}, sessionData = {}) {
       const { metadata } = await getGoogleOidc();
       const state = tokenUrlsafe(24);
+      const nonce = tokenUrlsafe(24);
       const codeVerifier = tokenUrlsafe(48);
       const codeChallenge = crypto
         .createHash("sha256")
@@ -105,6 +106,7 @@ function createGoogleOAuthClient({ name, clientId, clientSecret, scope, settings
         {
           name,
           state,
+          nonce,
           codeVerifier,
           redirectUri,
           sessionData,
@@ -127,6 +129,7 @@ function createGoogleOAuthClient({ name, clientId, clientSecret, scope, settings
       url.searchParams.set("redirect_uri", redirectUri);
       url.searchParams.set("scope", scope);
       url.searchParams.set("state", state);
+      url.searchParams.set("nonce", nonce);
       url.searchParams.set("code_challenge", codeChallenge);
       url.searchParams.set("code_challenge_method", "S256");
       for (const [k, v] of Object.entries(extraParams)) {
@@ -144,7 +147,7 @@ function createGoogleOAuthClient({ name, clientId, clientSecret, scope, settings
       );
       clearOAuthSession(res, settings);
 
-      if (!saved || saved.name !== name) {
+      if (!saved?.nonce || saved.name !== name) {
         throw new Error("OAuth session missing or invalid.");
       }
       if (req.query.error) {
@@ -174,14 +177,17 @@ function createGoogleOAuthClient({ name, clientId, clientSecret, scope, settings
       }
       const token = await tokenRes.json();
 
-      if (token.id_token) {
-        const { payload } = await jwtVerify(token.id_token, jwks, {
-          issuer: [metadata.issuer, "accounts.google.com"],
-          audience: clientId,
-        });
-        token.userinfo = payload;
+      if (!token.id_token) {
+        throw new Error("OAuth ID token is missing.");
       }
-      return token;
+      const { payload } = await jwtVerify(token.id_token, jwks, {
+        issuer: [metadata.issuer, "accounts.google.com"],
+        audience: clientId,
+      });
+      if (payload.nonce !== saved.nonce) {
+        throw new Error("OAuth nonce mismatch.");
+      }
+      return { ...token, userinfo: payload };
     },
   };
 }
@@ -216,7 +222,7 @@ export async function sessionUser(db, req) {
   if (!token) return null;
   // Serialize changes for this account and read one coherent workspace between changes.
   const { rows } = await db.query(
-    `SELECT a.id, a.provider, a.name, a.preferences
+    `SELECT a.id, a.provider, a.subject, a.name, a.preferences
      FROM sessions s
      JOIN accounts a ON a.id = s.account_id
      WHERE s.token_hash = $1 AND s.expires_at > now()
@@ -234,24 +240,26 @@ export async function requireUser(db, req) {
   return user;
 }
 
-export function withTx(handler) {
-  return asyncHandler(async (req, res, next) => {
-    await withTransaction(req.app.locals.pool, async (db) => {
-      await handler(req, res, db);
-    });
+function withTx(handler) {
+  return asyncHandler(async (req, res) => {
+    const result = await withTransaction(req.app.locals.pool, (db) =>
+      handler(req, db)
+    );
+    if (result === undefined) return res.status(204).end();
+    return res.json(result);
   });
 }
 
 export function withUserTx(handler) {
-  return withTx(async (req, res, db) => {
+  return withTx(async (req, db) => {
     const user = await requireUser(db, req);
-    await handler(req, res, db, user);
+    return handler(req, db, user);
   });
 }
 
-export function withSyncUser(handler) {
+export function withAuthenticatedUser(handler) {
   return asyncHandler(async (req, res) => {
-    // Release the session's account row lock before sync opens its own connection.
+    // Release the account row lock before sync or a provider request.
     const user = await withTransaction(req.app.locals.pool, (db) =>
       requireUser(db, req)
     );
@@ -271,71 +279,79 @@ export async function deleteSession(db, req) {
   }
 }
 
-export async function startSession(db, req, res, user) {
+async function createSession(db, req, user) {
   await deleteSession(db, req);
   const token = tokenUrlsafe(32);
   await db.query(
     "INSERT INTO sessions VALUES ($1, $2, now() + make_interval(secs => $3))",
     [tokenHash(token), user.id, SESSION_SECONDS]
   );
+  return token;
+}
+
+function setSessionCookie(res, token, settings) {
   res.cookie(SESSION, token, {
     maxAge: SESSION_SECONDS * 1000,
     httpOnly: true,
     sameSite: "lax",
-    secure: req.app.locals.settings.secureCookies,
+    secure: settings.secureCookies,
   });
 }
 
 router.get(
   "/session",
-  withTx(async (req, res, db) => {
+  withTx(async (req, db) => {
     const user = await sessionUser(db, req);
-    res.json({
+    return {
       user: publicUser(user),
       googleEnabled: req.app.locals.settings.googleEnabled,
-    });
+    };
   })
 );
 
 router.post(
   "/auth/demo",
-  withTx(async (req, res, db) => {
+  asyncHandler(async (req, res) => {
     const token = req.cookies?.[DEMO_COOKIE] || tokenUrlsafe(32);
     const subject = tokenHash(token);
 
-    let { rows } = await db.query(
-      `INSERT INTO accounts (id, provider, subject, name, preferences)
-       VALUES ($1, 'demo', $2, $3, $4::jsonb)
-       ON CONFLICT (provider, subject) DO NOTHING
-       RETURNING id, provider, name, preferences`,
-      [
-        crypto.randomUUID(),
-        subject,
-        PROFILE.name,
-        JSON.stringify(PROFILE.preferences),
-      ]
-    );
+    const { user, sessionToken } = await withTransaction(req.app.locals.pool, async (db) => {
+      let { rows } = await db.query(
+        `INSERT INTO accounts (id, provider, subject, name, preferences)
+         VALUES ($1, 'demo', $2, $3, $4::jsonb)
+         ON CONFLICT (provider, subject) DO NOTHING
+         RETURNING id, provider, name, preferences`,
+        [
+          crypto.randomUUID(),
+          subject,
+          PROFILE.name,
+          JSON.stringify(PROFILE.preferences),
+        ]
+      );
 
-    let user = rows[0] || null;
-    if (!user) {
-      ({ rows } = await db.query(
-        `SELECT id, provider, name, preferences
-         FROM accounts
-         WHERE provider = 'demo' AND subject = $1`,
-        [subject]
-      ));
-      user = rows[0];
-    } else {
-      await seedDemoWorkspace(db, user);
-    }
+      let user = rows[0];
+      if (!user) {
+        ({ rows } = await db.query(
+          `SELECT id, provider, name, preferences
+           FROM accounts
+           WHERE provider = 'demo' AND subject = $1`,
+          [subject]
+        ));
+        user = rows[0];
+      } else {
+        await seedDemoWorkspace(db, user);
+      }
+      return { user, sessionToken: await createSession(db, req, user) };
+    });
 
-    await startSession(db, req, res, user);
+    const settings = req.app.locals.settings;
+    setSessionCookie(res, sessionToken, settings);
     res.cookie(DEMO_COOKIE, token, {
       maxAge: 90 * 24 * 60 * 60 * 1000,
       path: DEMO_PATH,
       httpOnly: true,
       sameSite: "lax",
-      secure: req.app.locals.settings.secureCookies,
+      secure: settings.secureCookies,
     });
     res.json({ user: publicUser(user) });
   })
@@ -343,8 +359,8 @@ router.post(
 
 router.post(
   "/auth/sign-out",
-  withTx(async (req, res, db) => {
-    await deleteSession(db, req);
+  asyncHandler(async (req, res) => {
+    await withTransaction(req.app.locals.pool, (db) => deleteSession(db, req));
     res.clearCookie(SESSION, {
       httpOnly: true,
       sameSite: "lax",
@@ -380,7 +396,7 @@ router.get(
       const claims = token.userinfo || {};
       const subject = claims.sub;
       if (subject) {
-        await withTransaction(req.app.locals.pool, async (db) => {
+        const sessionToken = await withTransaction(req.app.locals.pool, async (db) => {
           const { rows } = await db.query(
             `INSERT INTO accounts (id, provider, subject, name)
              VALUES ($1, 'google', $2, $3)
@@ -388,8 +404,9 @@ router.get(
              RETURNING id`,
             [crypto.randomUUID(), subject, claims.name || "Google account"]
           );
-          await startSession(db, req, res, rows[0]);
+          return createSession(db, req, rows[0]);
         });
+        setSessionCookie(res, sessionToken, settings);
         return res.redirect(303, `${settings.origin}/`);
       }
     } catch {
