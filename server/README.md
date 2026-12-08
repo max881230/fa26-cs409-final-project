@@ -62,7 +62,11 @@ Vite setup, use `http://127.0.0.1:5173/api/auth/google/callback`. Set an HTTPS
 origin outside loopback so the browser sends Secure session cookies.
 
 Sign-in requests the `openid`, `email`, and `profile` scopes. Google
-accounts are keyed by the validated `sub` claim. Sign-in, Gmail, and
+accounts are keyed by the validated `sub` claim. To restrict a pilot, set
+`PILOT_GOOGLE_EMAILS` to a comma-separated list of addresses. Sign-in then
+requires a verified Google email on that list and redirects other accounts
+with a "not enrolled" message. Leave it empty to admit any account that Google
+OAuth allows. Open demo is unaffected. Sign-in, Gmail, and
 Calendar each validate the nonce from their own authorization request.
 After replacing a running backend, restart any consent flow already in progress.
 [Google OpenID Connect documentation](https://developers.google.com/identity/openid-connect/openid-connect)

@@ -24,6 +24,7 @@ export class Settings {
     recruitingProvider = "openai",
     lumenApiKey = "",
     syncMode = "automatic",
+    pilotEmails = [],
   }) {
     if (recruitingProvider !== "openai" && recruitingProvider !== "lumen") {
       throw new Error("RECRUITING_PROVIDER must be openai or lumen.");
@@ -42,6 +43,10 @@ export class Settings {
     this.recruitingProvider = recruitingProvider;
     this.lumenApiKey = lumenApiKey;
     this.syncMode = syncMode;
+    // Empty means any Google account that completes OAuth may sign in.
+    this.pilotEmails = Object.freeze(
+      pilotEmails.map((email) => email.trim().toLowerCase()).filter(Boolean)
+    );
     Object.freeze(this);
   }
 
@@ -59,6 +64,7 @@ export class Settings {
       recruitingProvider: process.env.RECRUITING_PROVIDER || "openai",
       lumenApiKey: process.env.LUMEN_API_KEY || "",
       syncMode: process.env.SYNC_MODE || "automatic",
+      pilotEmails: (process.env.PILOT_GOOGLE_EMAILS || "").split(","),
     });
   }
 
@@ -69,6 +75,15 @@ export class Settings {
   get googleEnabled() {
     return Boolean(
       this.googleClientId && this.googleClientSecret && this.oauthSessionSecret
+    );
+  }
+
+  allowsGoogleSignIn(claims) {
+    if (this.pilotEmails.length === 0) return true;
+    return (
+      claims.email_verified === true &&
+      typeof claims.email === "string" &&
+      this.pilotEmails.includes(claims.email.toLowerCase())
     );
   }
 

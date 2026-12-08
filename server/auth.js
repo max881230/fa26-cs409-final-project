@@ -395,6 +395,10 @@ router.get(
       const token = await google.authorizeAccessToken(req, res);
       const claims = token.userinfo || {};
       const subject = claims.sub;
+      if (subject && !settings.allowsGoogleSignIn(claims)) {
+        clearOAuthSession(res, settings);
+        return res.redirect(303, `${settings.origin}/?signIn=denied`);
+      }
       if (subject) {
         const sessionToken = await withTransaction(req.app.locals.pool, async (db) => {
           const { rows } = await db.query(
