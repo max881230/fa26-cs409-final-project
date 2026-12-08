@@ -1,32 +1,43 @@
 # Set up Job Application Helper
 
-These commands run the current FastAPI backend. Use them to establish the
-baseline before starting the [JavaScript backend migration](../docs/backend-migration.md).
+Express serves the workspace API and the built React app. PostgreSQL stores
+sessions, workspaces, listings, and integration queues.
 
 ## Run locally
 
-Run commands from the repository root. You need Python 3.11+, Node.js 22.12+, npm, and PostgreSQL. The example uses Docker to run PostgreSQL 17 on loopback. If you already have a database, set `DATABASE_URL` in the root `.env` and skip the Docker command. The demo uses the defaults in [.env.example](../.env.example) and requires no provider keys.
+Run commands from the repository root. You need Node.js 22.12+, npm, and
+PostgreSQL. The example uses Docker to run PostgreSQL 17 on loopback. If you
+already have a database, set `DATABASE_URL` in the root `.env` and skip the Docker
+command. The demo uses the defaults in [.env.example](../.env.example) and
+requires no provider keys.
 
 ```sh
 docker run -d --name cs409-postgres -p 127.0.0.1:55409:5432 \
   -e POSTGRES_USER=cs409 -e POSTGRES_PASSWORD=local-demo -e POSTGRES_DB=cs409 postgres:17-alpine
-python3 -m venv .venv
-source .venv/bin/activate
-python -m pip install -r server/requirements.txt
-python -m server.cli migrate
-python -m server.cli seed-demo
 npm ci
+npm --prefix server ci
+npm run server:migrate
+npm run server:seed-demo
 npm run build
-python -m uvicorn server.main:app --no-access-log
+npm run server:start
 ```
 
-Open the [local workspace](http://127.0.0.1:8000) and choose **Open demo**. On subsequent runs, start the existing database with `docker start cs409-postgres` if it was stopped, activate the virtual environment, and start Uvicorn. After pulling changes, rerun migrations and rebuild the client. Run `python -m server.cli seed-demo` to load updated sample listings while keeping each demo workspace’s saved progress. FastAPI serves the frontend when `client/dist/index.html` exists at startup.
+Open the [local workspace](http://127.0.0.1:8000) and choose **Open demo**.
+On subsequent runs, start the existing database with `docker start cs409-postgres`
+if it was stopped, then run `npm run server:start`. After pulling changes,
+rerun migrations and rebuild the client before starting Express. Run
+`npm run server:seed-demo` to load updated sample listings while keeping each
+demo workspace’s saved progress.
+
+For a separate local checkout alongside an existing server, use a different
+PostgreSQL instance or database. Set `DATABASE_URL`, an unused `PORT`, and the
+matching browser-facing `APP_ORIGIN` before running the commands above.
 
 For frontend development, run the API and Vite in separate terminals. Use the same browser origin throughout so cookies and Google redirects refer to the right workspace.
 
 ```sh
-# Terminal 1, with the virtual environment active
-APP_ORIGIN=http://127.0.0.1:5173 python -m uvicorn server.main:app --no-access-log
+# Terminal 1, from the repository root
+APP_ORIGIN=http://127.0.0.1:5173 npm run server:start
 ```
 
 ```sh
@@ -34,13 +45,16 @@ APP_ORIGIN=http://127.0.0.1:5173 python -m uvicorn server.main:app --no-access-l
 npm run dev
 ```
 
-Open [the Vite workspace](http://127.0.0.1:5173). Vite proxies `/api` to port 8000. To populate the personal-account catalog on demand, run `python -m server.cli refresh-listings` while Postgres is running. The demo uses its own seeded catalog.
+Open [the Vite workspace](http://127.0.0.1:5173). Vite proxies `/api` to
+port 8000. To populate the personal-account catalog on demand, run
+`npm run server:refresh-listings` while Postgres is running. The demo uses
+its own seeded catalog.
 
 ## Google sign-in
 
 Create a Google OAuth web client and copy `.env.example` to `.env`. Set
 `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, and `OAUTH_SESSION_SECRET`. Generate
-the session secret with `python -c 'import secrets; print(secrets.token_urlsafe(48))'`.
+the session secret with `node -e "console.log(require('node:crypto').randomBytes(48).toString('base64url'))"`.
 Set `APP_ORIGIN` to the browser-facing origin and register that origin plus
 `/api/auth/google/callback` as an authorized redirect URI. For the built app
 served locally, use `http://127.0.0.1:8000/api/auth/google/callback`. For the
@@ -48,8 +62,10 @@ Vite setup, use `http://127.0.0.1:5173/api/auth/google/callback`. Set an HTTPS
 origin outside loopback so the browser sends Secure session cookies.
 
 Sign-in requests the `openid`, `email`, and `profile` scopes. Google
-accounts are keyed by the validated `sub` claim. Gmail and Calendar request
-their scopes separately. [Google OpenID Connect documentation](https://developers.google.com/identity/openid-connect/openid-connect)
+accounts are keyed by the validated `sub` claim. Sign-in, Gmail, and
+Calendar each validate the nonce from their own authorization request.
+After replacing a running backend, restart any consent flow already in progress.
+[Google OpenID Connect documentation](https://developers.google.com/identity/openid-connect/openid-connect)
 
 ## Recruiting inbox and Google Calendar
 
@@ -115,10 +131,11 @@ suggestions and sync progress.
 
 ## Discover feed
 
-With Google sign-in configured, FastAPI refreshes the personal-account catalog
-on startup if it is due and every 24 hours while the server runs. It checks
-every five minutes for a due refresh and retries at the next check after an
-error. Run `python -m server.cli refresh-listings` to refresh on demand.
+In automatic mode with Google sign-in configured, the server refreshes the
+personal-account catalog on startup if it is due and every 24 hours while
+it runs. It checks every five minutes for a due refresh and retries at the
+next check after an error. Run `npm run server:refresh-listings` to refresh
+on demand.
 
 The importer reads active, visible software listings from the public
 [SimplifyJobs new-grad board](https://github.com/SimplifyJobs/New-Grad-Positions)
@@ -163,29 +180,31 @@ transactions and provider requests.
   credentials are needed for live pilot validation.
 
 See the [migration handoff](../docs/backend-migration.md#manual-sync-additions)
-for the request and response changes to carry into JavaScript.
+for the request and response contracts.
 
 ## Checks
 
-Run these commands from the repository root with the virtual environment
-active. Use a local test database for `TEST_DATABASE_URL`.
+Run these commands from the repository root after installing dependencies.
+Use a disposable PostgreSQL database for `TEST_DATABASE_URL`. The database
+user must be able to create schemas.
 
 ```sh
-node --test tests/email-update-contract.test.js
 npm test
 npm run build
-TEST_DATABASE_URL=postgresql://cs409:local-demo@127.0.0.1:55409/cs409 \
-  python -m unittest discover -s tests -p 'test_*.py' -v
+npm run server:harness
+docker exec cs409-postgres createdb -U cs409 cs409_test
+TEST_DATABASE_URL=postgresql://cs409:local-demo@127.0.0.1:55409/cs409_test npm run server:test
 ```
 
-Without `TEST_DATABASE_URL`, the database integration tests are skipped.
-With it set, the suite creates and drops an isolated schema per database test.
-The suite runs the [shared email cases](../tests/fixtures/email-update-cases.json)
-through the [API contract](../shared/email-update-contract.md) and covers review
-corrections, concurrent receipt confirmation, account isolation, listing refresh,
-and demo login. Google authorization tests use local metadata and synthetic
-identity claims. Gmail replay and Calendar retry use real PostgreSQL
-transactions and simulated provider responses.
+`npm run server:test` starts Express on loopback and creates an isolated
+schema for each top-level test. The suite exercises the
+[shared email cases](../tests/fixtures/email-update-cases.json), demo session
+isolation, and PostgreSQL commit failure. Google authorization uses a local
+key server and signed test tokens. Gmail and Calendar retries use real
+PostgreSQL transactions and simulated providers. Discover tests exercise
+refresh caching and feed failure with fixture listings. The suite requires
+`TEST_DATABASE_URL` and runs without provider credentials. Create the
+`cs409_test` database once, or use the URL of an existing test database.
 
 For a live check, use a test Google account and a synthetic recruiting email.
 Confirm its suggestion, verify the application and event in the workspace, and
